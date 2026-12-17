@@ -244,13 +244,18 @@ function renderFriends(){
     <div class="fr-add"><input id="frName" placeholder="Імʼя"></div>
     <div class="fr-add"><input id="frQ" placeholder="Населений пункт"><button class="btn" id="frFind">Знайти</button></div><div id="frRes" class="results"></div>
     <div class="note">Сповіщення, коли ціль ближче ${cfg.friendNearKm} км до друга (змінюється в налаштуваннях).</div></div>` + (cards || '<div class="card">Друзів ще немає</div>');
-  $('frFind').onclick = async () => { frSearch = await fetch(SEARCH + encodeURIComponent($('frQ').value.trim())).then(r => r.json()).catch(() => []);
-    $('frRes').innerHTML = frSearch.slice(0,10).map((r,i) => `<div data-i="${i}">${r.n} — ${r.o}</div>`).join('') || '<div>Нічого не знайдено</div>';
+  $('frFind').onclick = async () => { frSearch = withRaion(await fetch(SEARCH + encodeURIComponent($('frQ').value.trim())).then(r => r.json()).catch(() => []));
+    $('frRes').innerHTML = frSearch.map((r,i) => `<div data-i="${i}">${r.n} — ${r.r ? r.r + ', ' : ''}${r.o}</div>`).join('') || '<div>Нічого не знайдено</div>';
     $('frRes').querySelectorAll('[data-i]').forEach(el => el.onclick = () => { const r = frSearch[el.dataset.i];
-      cfg.friends.push({name: $('frName').value.trim() || r.n, place: `${r.n} (${r.o})`, lat: r.a, lon: r.g}); save(); friendsCheck(st.all); renderFriends(); }); };
+      cfg.friends.push({name: $('frName').value.trim() || r.n, place: placeName(r), lat: r.a, lon: r.g}); save(); friendsCheck(st.all); renderFriends(); }); };
   V.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (confirm('Видалити ' + cfg.friends[b.dataset.del].name + '?')) { cfg.friends.splice(b.dataset.del, 1); save(); renderFriends(); } });
   V.querySelectorAll('[data-map]').forEach(b => b.onclick = () => { const f = cfg.friends[b.dataset.map]; show('mapView'); setTimeout(() => map.setView([f.lat, f.lon], 10), 120); });
 }
+function withRaion(res){   // same-name villages: add the district and sort by oblast, district
+  res = res.slice(0,20); res.forEach(r => r.r = AREAS.raions ? areaAt(r.a, r.g).raion : '');
+  return res.sort((x,y) => (x.o + x.r).localeCompare(y.o + y.r, 'uk'));
+}
+const placeName = r => `${r.n} (${r.r ? r.r + ', ' : ''}${r.o})`;
 const esc = x => String(x).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 function dirName(b){ return ['Пн','ПнСх','Сх','ПдСх','Пд','ПдЗх','Зх','ПнЗх'][Math.round(b/45) % 8]; }
 let timer = null;
@@ -639,9 +644,9 @@ function settingsUI(){
   S.querySelectorAll('[data-g]').forEach(el => el.onchange = () => { cfg.tgKinds[el.dataset.g] = el.checked; save(); });
   S.querySelectorAll('[data-t]').forEach(el => el.onchange = () => { cfg.types[el.dataset.t] = el.checked; save(); });
   $('findBtn').onclick = async () => {
-    const res = await fetch(SEARCH + encodeURIComponent($('q').value.trim())).then(r => r.json()).catch(() => []);
-    $('results').innerHTML = res.slice(0,15).map((r,i) => `<div data-i="${i}">${r.n} — ${r.o}</div>`).join('') || '<div>Нічого не знайдено</div>';
-    $('results').querySelectorAll('[data-i]').forEach(el => el.onclick = () => { const r = res[el.dataset.i]; setPlace(r.a, r.g, `${r.n} (${r.o})`); cfg.gps = false; save(); settingsUI(); });
+    const res = withRaion(await fetch(SEARCH + encodeURIComponent($('q').value.trim())).then(r => r.json()).catch(() => []));
+    $('results').innerHTML = res.map((r,i) => `<div data-i="${i}">${r.n} — ${r.r ? r.r + ', ' : ''}${r.o}</div>`).join('') || '<div>Нічого не знайдено</div>';
+    $('results').querySelectorAll('[data-i]').forEach(el => el.onclick = () => { const r = res[el.dataset.i]; setPlace(r.a, r.g, placeName(r)); cfg.gps = false; save(); settingsUI(); });
   };
   $('gpsBtn').onclick = () => gpsOnce(true);
   $('testBtn').onclick = () => { unlockAudio(); beep(2,1400); vib([300,100,300]); NATIVE && NATIVE.speak ? NATIVE.speak('Наближення цілі. Шахед. 20 кілометрів.') : say('Наближення цілі. Шахед. 20 кілометрів.'); };
