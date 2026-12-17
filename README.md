@@ -10,3 +10,7 @@
 - `MapAlert-PC-i-telefon.zip` — усе в одному архіві з інструкцією.
 
 Дані про цілі — neptun.in.ua, повідомлення — Повітряні сили ЗСУ (t.me/kpszsu).
+
+## iPhone
+
+Відкрийте в Safari: https://radarpavel99-source.github.io/map-alert-releases/ → «Поділитися» → «На початковий екран».
