@@ -113,7 +113,8 @@ if (!cfg.compassSet) { cfg.compassSet = true; cfg.compass = true; }  // one-time
 cfg.tgKinds = Object.assign({}, DEF.tgKinds, cfg.tgKinds || {});
 const st = {zl:{}, zs:{}, zone:0, all:[], near:[], updated:null, error:null, hist:{}, lastD:{}, alerted:new Set(), said:{}, sel:null, autoSeen:new Set()};
 
-function save(){ localStorage.setItem('cfg', JSON.stringify(cfg)); if (NATIVE && NATIVE.setConfig) NATIVE.setConfig(JSON.stringify(cfg)); }
+const cfgJson = () => JSON.stringify(cfg, (k, v) => (k === 'threats' || k === 'area') ? undefined : v);   // live friend data is not saved
+function save(){ const j = cfgJson(); localStorage.setItem('cfg', j); if (NATIVE && NATIVE.setConfig) NATIVE.setConfig(j); }
 const $ = id => document.getElementById(id);
 const R2D = 180/Math.PI, D2R = Math.PI/180;
 function dist(a,b,c,d){const h=Math.sin((c-a)*D2R/2)**2+Math.cos(a*D2R)*Math.cos(c*D2R)*Math.sin((d-b)*D2R/2)**2;return 2*6371*Math.asin(Math.sqrt(h));}
@@ -236,18 +237,22 @@ function renderFriends(){
   const cards = cfg.friends.map((f,i) => { const [txt,bg] = lvl(f.area && f.area.level), th = f.threats || [], n = th[0];
     const near = n && n.d <= cfg.friendNearKm;
     return `<div class="card ${near ? 'near' : ''}"><h3>👤 ${esc(f.name)} <span class="fr-st" style="background:${bg}">${txt}</span></h3>
-      <div>📍 ${esc(f.place)}${f.area && f.area.raion ? ` · ${esc(f.area.raion)}` : ''}</div>
+      <div>📍 ${esc(f.place)}${f.area && f.area.raion && !f.place.includes(f.area.raion) ? ` · ${esc(f.area.raion)}` : ''}</div>
       <div>${th.length ? `Цілей у ${cfg.friendKm} км: <b>${th.length}</b> · найближча: <b style="color:${tcol(n.t)==='#000000'?'#ddd':tcol(n.t)}">${tname(n.t)}</b> ${n.d.toFixed(0)} км ${dirName(brg(f.lat,f.lon,n.t.lat,n.t.lon))}` : `Цілей у ${cfg.friendKm} км немає`}</div>
       ${th.slice(1,4).map(x => `<div style="opacity:.8;font-size:13px">· ${tname(x.t)} ${x.d.toFixed(0)} км ${dirName(brg(f.lat,f.lon,x.t.lat,x.t.lon))}</div>`).join('')}
       <div style="margin-top:6px"><button class="btn" data-map="${i}">На карті</button> <button class="btn" style="background:#5a1f1f" data-del="${i}">Видалити</button></div></div>`; }).join('');
-  V.innerHTML = `<div class="card"><h3>Додати друга</h3>
+  if (!$('frName')) {   // build the form once: live data refreshes must not wipe what is being typed
+    V.innerHTML = `<div class="card"><h3>Додати друга</h3>
     <div class="fr-add"><input id="frName" placeholder="Імʼя"></div>
     <div class="fr-add"><input id="frQ" placeholder="Населений пункт"><button class="btn" id="frFind">Знайти</button></div><div id="frRes" class="results"></div>
-    <div class="note">Сповіщення, коли ціль ближче ${cfg.friendNearKm} км до друга (змінюється в налаштуваннях).</div></div>` + (cards || '<div class="card">Друзів ще немає</div>');
-  $('frFind').onclick = async () => { frSearch = withRaion(await fetch(SEARCH + encodeURIComponent($('frQ').value.trim())).then(r => r.json()).catch(() => []));
-    $('frRes').innerHTML = frSearch.map((r,i) => `<div data-i="${i}">${r.n} — ${r.r ? r.r + ', ' : ''}${r.o}</div>`).join('') || '<div>Нічого не знайдено</div>';
-    $('frRes').querySelectorAll('[data-i]').forEach(el => el.onclick = () => { const r = frSearch[el.dataset.i];
-      cfg.friends.push({name: $('frName').value.trim() || r.n, place: placeName(r), lat: r.a, lon: r.g}); save(); friendsCheck(st.all); renderFriends(); }); };
+    <div class="note">Сповіщення, коли ціль ближче ${cfg.friendNearKm} км до друга (змінюється в налаштуваннях).</div></div>` + '<div id="frCards"></div>';
+    $('frFind').onclick = async () => { frSearch = withRaion(await fetch(SEARCH + encodeURIComponent($('frQ').value.trim())).then(r => r.json()).catch(() => []));
+      $('frRes').innerHTML = frSearch.map((r,i) => `<div data-i="${i}">${r.n} — ${r.r ? r.r + ', ' : ''}${r.o}</div>`).join('') || '<div>Нічого не знайдено</div>';
+      $('frRes').querySelectorAll('[data-i]').forEach(el => el.onclick = () => { const r = frSearch[el.dataset.i];
+        cfg.friends.push({name: $('frName').value.trim() || r.n, place: placeName(r), lat: r.a, lon: r.g}); save();
+      $('frName').value = $('frQ').value = ''; $('frRes').innerHTML = ''; friendsCheck(st.all); renderFriends(); }); };
+  }
+  $('frCards').innerHTML = cards || '<div class="card">Друзів ще немає</div>';
   V.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (confirm('Видалити ' + cfg.friends[b.dataset.del].name + '?')) { cfg.friends.splice(b.dataset.del, 1); save(); renderFriends(); } });
   V.querySelectorAll('[data-map]').forEach(b => b.onclick = () => { const f = cfg.friends[b.dataset.map]; show('mapView'); setTimeout(() => map.setView([f.lat, f.lon], 10), 120); });
 }
