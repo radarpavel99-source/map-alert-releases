@@ -258,9 +258,34 @@ function shareText(text){   // the user picks the app; no coordinates are added
   if (navigator.share) return navigator.share({text}).catch(() => {});
   navigator.clipboard && navigator.clipboard.writeText(text); banner('Скопійовано: ' + text, '#1f6b3a');
 }
+// ---------- share my place: a link whose #part never reaches any server ----------
+const SHARE_URL = 'https://radarpavel99-source.github.io/map-alert-releases/';
+function placeCode(exact){
+  const j = JSON.stringify({n: (cfg.myName || '').trim() || 'Друг', a: +cfg.lat.toFixed(exact ? 4 : 2), g: +cfg.lon.toFixed(exact ? 4 : 2), t: Math.round(Date.now()/60000)});
+  return btoa(unescape(encodeURIComponent(j))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function readCode(txt){
+  const m = String(txt).match(/#f=([A-Za-z0-9_-]+)/) || String(txt).match(/^\s*([A-Za-z0-9_-]{20,})\s*$/); if (!m) return null;
+  try { const j = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/'))))); return isFinite(j.a) && isFinite(j.g) ? j : null; } catch(e) { return null; }
+}
+function addFriendCode(txt){
+  const j = readCode(txt); if (!j) { alert('Код не розпізнано'); return false; }
+  const ago = j.t ? Math.round(Date.now()/60000 - j.t) : null, when = ago == null ? '' : ago < 2 ? ' (щойно)' : ago < 120 ? ` (${ago} хв тому)` : ` (${Math.round(ago/60)} год тому)`;
+  const old = cfg.friends.find(f => f.name === j.n);
+  if (!confirm(`${old ? 'Оновити місце' : 'Додати друга'} «${j.n}»${when}?`)) return false;
+  if (old) Object.assign(old, {lat: j.a, lon: j.g, place: 'з коду' + when}); else cfg.friends.push({name: j.n, place: 'з коду' + when, lat: j.a, lon: j.g});
+  save(); if (typeof renderFriends === 'function') renderFriends(); return true;
+}
+window.addFriendCode = addFriendCode;
+if (location.hash.startsWith('#f=')) setTimeout(() => { addFriendCode(location.hash); history.replaceState(null, '', location.pathname); }, 800);
 function extrasHtml(){
   const n = nearestShelter();
-  return `<div class="card"><h3>💬 Швидке повідомлення</h3>
+  return `<div class="card"><h3>📍 Поділитися моїм місцем</h3>
+    <div class="note">Друг натисне посилання — і ви зʼявитесь у нього на радарі. Місце оновлюється лише коли ви поділитесь знову. Координати йдуть тільки в месенджер, який ви виберете.</div>
+    <div class="fr-add"><input id="myName" placeholder="Як вас підписати (імʼя)" value="${esc(cfg.myName || '')}"></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="shExact">📍 Точне місце</button><button class="btn" id="shApprox">🏘 Приблизно (~1 км)</button></div>
+    <div class="fr-add"><input id="codeIn" placeholder="Вставте посилання або код від друга"><button class="btn" id="codeAdd">Додати</button></div></div>
+  <div class="card"><h3>💬 Швидке повідомлення</h3>
     <div class="note">Відкриє вибір програми (SMS, Telegram, Viber…). Координати не додаються.</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" data-msg="Я в укритті 🛡">🛡 Я в укритті</button>
     <button class="btn" data-msg="У мене все добре ✅">✅ Все добре</button><button class="btn" data-msg="Вихожу з укриття, все спокійно">🚶 Виходжу</button></div></div>
@@ -275,6 +300,11 @@ function extrasHtml(){
     <textarea id="bkTxt" style="display:none;width:100%;height:90px;margin-top:6px;background:#0b2414;color:#dfe;border:1px solid #2a5;border-radius:8px"></textarea></div>`;
 }
 function bindExtras(){
+  $('myName').onchange = () => { cfg.myName = $('myName').value.trim(); save(); };
+  const shareMe = exact => { if (cfg.lat == null) return alert('Спочатку вкажіть своє місце'); cfg.myName = $('myName').value.trim(); save();
+    shareText(`📍 ${cfg.myName || 'Я'} — моє місце в Map Alert. Натисніть, щоб додати на радар:\n${SHARE_URL}#f=${placeCode(exact)}`); };
+  $('shExact').onclick = () => shareMe(true); $('shApprox').onclick = () => shareMe(false);
+  $('codeAdd').onclick = () => { if (addFriendCode($('codeIn').value)) $('codeIn').value = ''; };
   document.querySelectorAll('[data-msg]').forEach(b => b.onclick = () => shareText(b.dataset.msg));
   document.querySelectorAll('[data-sdel]').forEach(a => a.onclick = e => { e.preventDefault(); cfg.shelters.splice(a.dataset.sdel, 1); save(); renderFriends(); });
   $('shAdd').onclick = () => { const add = (la, lo) => { cfg.shelters.push({name: $('shName').value.trim() || 'Укриття', lat: +la.toFixed(5), lon: +lo.toFixed(5)}); save(); renderFriends(); };
