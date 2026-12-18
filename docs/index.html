@@ -111,10 +111,11 @@ const TYPICAL_KMH = {jet:500, uav:170, fpv:90, missile:800, cruise:800, ballisti
 const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   radarRange:2, rings:'5,10,15,20,25,30', ringStep:10, sweep:'dashed', labels:true, bg:'dark', names:true, courseKm:30,
   mapStyle:'dark', mapRange:3,
-  privacy:true, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:false,uav:false,info:false}, nearKm:5, attentionKm:10, zoneRepeat:30, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
+  privacy:true, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:false,uav:false,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem('cfg') || '{}'));
 cfg.types = Object.assign({}, DEF.types, cfg.types || {});
+if (!cfg.zoneOnceSet) { cfg.zoneOnceSet = true; cfg.zoneRepeat = 0; }  // one-time: zone warning once per target
 if (!cfg.privacySet) { cfg.privacySet = true; cfg.privacy = true; }  // one-time: private by default
 if (!cfg.mapBgSet) { cfg.mapBgSet = true; if (cfg.bg === 'classic') { cfg.bg = 'dark'; cfg.names = true; } }  // one-time: map under the radar
 if (!cfg.compassSet) { cfg.compassSet = true; cfg.compass = true; }  // one-time: turn compass mode on
@@ -428,7 +429,8 @@ function alerts(){
     if (!ok(t)) continue;
     const lvl = t.d <= cfg.nearKm ? 2 : t.d <= cfg.attentionKm ? 1 : 0, prev = st.zl[t.id] || 0;
     st.zl[t.id] = lvl; zTop = Math.max(zTop, lvl);
-    if (lvl && (lvl > prev || Date.now()/1000 - (st.zs[t.id]||0) > cfg.zoneRepeat)) {
+    const best = (st.zm = st.zm || {})[t.id] || 0;   // highest level already announced for this target
+    if (lvl && (lvl > best || (cfg.zoneRepeat > 0 && Date.now()/1000 - (st.zs[t.id]||0) > cfg.zoneRepeat))) { st.zm[t.id] = Math.max(best, lvl);
       st.zs[t.id] = Date.now()/1000;
       if (!zFire || lvl > zFire[1]) zFire = [t, lvl];
     }
@@ -867,7 +869,7 @@ function settingsUI(){
   ${chk('zoneOn','Попереджати: ціль поруч / особлива увага')}
   ${num('nearKm','🔴 «Ціль поруч», км',1,50)}
   ${num('attentionKm','🟠 «Особлива увага», км',1,100)}
-  ${num('zoneRepeat','Повтор для тієї ж цілі, сек',10,600,10)}
+  ${num('zoneRepeat','Повтор для тієї ж цілі, сек (0 = лише 1 раз)',0,600,10)}
   ${num('autoKm','Відкривати радар, якщо ціль ближче, км',1,300)}
   <h3>Нічний режим</h3>
   ${chk('nightOn','Вночі попереджати лише про близькі цілі')}
