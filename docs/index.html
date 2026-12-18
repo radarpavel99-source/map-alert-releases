@@ -111,7 +111,7 @@ const TYPICAL_KMH = {jet:500, uav:170, fpv:90, missile:800, cruise:800, ballisti
 const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   radarRange:2, rings:'5,10,15,20,25,30', ringStep:10, sweep:'dashed', labels:true, bg:'dark', names:true, courseKm:30,
   mapStyle:'dark', mapRange:3,
-  privacy:true, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:false,uav:false,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
+  privacy:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:false,uav:false,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem('cfg') || '{}'));
 cfg.types = Object.assign({}, DEF.types, cfg.types || {});
@@ -585,6 +585,12 @@ function drawRadar(){
     const hot = st.all.some(t => dist(f.lat,f.lon,t.lat,t.lon) <= cfg.friendNearKm);
     ctx.fillStyle = hot ? '#ff4d4d' : '#4fc3f7'; ctx.beginPath(); ctx.arc(x,y-3,3.5,0,7); ctx.fill(); ctx.beginPath(); ctx.arc(x,y+5,6,Math.PI,0); ctx.fill();
     ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(f.name, x, y+18); }
+  // approximate marks from Telegram channels
+  for (const k of tgTargets()) { if (k.d > rng) continue;
+    const b = (brg(cfg.lat,cfg.lon,k.lat,k.lon) - rot())*D2R, x = C[0]+Math.sin(b)*k.d*sc, y = C[1]-Math.cos(b)*k.d*sc;
+    ctx.globalAlpha = Math.max(.4, 1 - k.age / cfg.tgMapMin); ctx.strokeStyle = '#c77dff'; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.arc(x,y,8*sc+4,0,7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(k.icon, x, y+5);
+    ctx.fillStyle = '#d9b3ff'; ctx.font = '10px sans-serif'; ctx.fillText(`${k.place} · ${Math.round(k.age)} хв`, x, y+18); ctx.globalAlpha = 1; }
   // targets
   spots = [];
   for (const t of st.all) {
@@ -667,6 +673,49 @@ function quickToggles(){   // sound / voice / vibration on/off right on the rada
 // built-in place names (GeoNames, CC BY 4.0): no map server needed
 let PLACES = [];
 fetch('lib/places.json').then(r => r.json()).then(d => { PLACES = d; if (map) drawMap(); }).catch(() => {});
+// ---------- targets from Telegram monitoring channels: "курсом на Вишгород" -> approximate mark at that place ----------
+let PIDX = null, tgMarks = [], tgMarksT = 0;
+function placeIndex(){
+  if (PIDX || !PLACES.length) return PIDX;
+  PIDX = new Map();
+  for (const p of PLACES) { const n = p[0].toLowerCase(); if (n.length < 4) continue;
+    for (const k of n.length < 5 ? [n] : [n, n.slice(0,-1)]) { const o = PIDX.get(k); if (!o || o[3] < p[3]) PIDX.set(k, p); } }
+  return PIDX;
+}
+const TRIG = new Set(['на','курсом','повз','через','біля','між','поблизу','район','районі','до','бік','сторону','околиці','напрямку','в','у','к','возле','около','между']);
+const NOTPLACE = new Set(['область','області','областю','район','району','районі','громада','громади','через','курсом','північ','південь','захід','схід']);
+function findPlaces(text){
+  const idx = placeIndex(); if (!idx) return [];
+  const w = text.toLowerCase().replace(/[’']/g,"'").split(/[^а-яіїєґё'\-]+/).filter(Boolean), out = [];
+  for (let i = 1; i < w.length; i++) {
+    if (!(TRIG.has(w[i-1]) || (i > 1 && TRIG.has(w[i-2]))) || TRIG.has(w[i]) || NOTPLACE.has(w[i])) continue;   // only "на X", "курсом на X", "повз X"…
+    let hit = null;
+    for (const [cand, nx] of [[w[i] + ' ' + (w[i+1] || ''), w[i+2]], [w[i], w[i+1]]]) {
+      if (NOTPLACE.has(nx || '')) continue;
+      for (let cut = 0; cut <= 2 && !hit; cut++) { const k = cand.slice(0, cand.length - cut); if (k.length >= 5 || (cut === 0 && k.length >= 4)) hit = idx.get(k); }
+      if (hit) break;
+    }
+    if (hit && !out.includes(hit)) out.push(hit);
+  }
+  return out;
+}
+function tgTargets(){
+  if (!cfg.tgMap || !NATIVE || !NATIVE.tgFeed) return [];
+  if (!placeIndex()) return [];   // place list not loaded yet
+  if (Date.now() - tgMarksT < 10000) return tgMarks;
+  tgMarksT = Date.now(); tgMarks = [];
+  let feed = []; try { feed = JSON.parse(NATIVE.tgFeed()); } catch(e) {}
+  const seen = new Set();
+  for (const m of feed) {
+    const age = (Date.now() - new Date(m.time)) / 60000; if (!(age < cfg.tgMapMin) || m.kind === 'info' || m.kind === 'explosion') continue;
+    for (const line of m.text.split(/(?<=[.!])\s+|\s(?=Реактивн|БпЛА|Шахед|Балістик|Ракет)/)) for (const p of findPlaces(line)) {
+      const key = p[0] + m.kind; if (seen.has(key)) continue; seen.add(key);
+      tgMarks.push({lat: p[1], lon: p[2], place: p[0], kind: m.kind, icon: m.icon, label: m.label, src: m.src || '', age, text: line.slice(0, 120),
+        d: cfg.lat != null ? dist(cfg.lat, cfg.lon, p[1], p[2]) : 9e9});
+    }
+  }
+  return tgMarks;
+}
 function pickPlaces(list, fit, max){   // biggest first, skip ones that would overlap
   const boxes = [], out = [];
   for (const p of list) { const b = fit(p); if (!b) continue;
@@ -772,6 +821,12 @@ function drawMap(){
   L.circle([cfg.lat,cfg.lon], {radius:cfg.radius*1000, color:'#d62828', fill:false, dashArray:'6'}).addTo(meLayer);
   L.circle([cfg.lat,cfg.lon], {radius:cfg.approachKm*1000, color:'#ff9f1c', fill:false, dashArray:'2 6', weight:1}).addTo(meLayer);
   drawTracks();
+  for (const k of tgTargets()) {
+    const op = Math.max(.35, 1 - k.age / cfg.tgMapMin);
+    L.circle([k.lat,k.lon], {radius:8000, color:'#c77dff', weight:1.5, dashArray:'4 4', fillOpacity:.12*op, opacity:op}).addTo(mapLayer);
+    L.marker([k.lat,k.lon], {icon: L.divIcon({className:'', html:`<div style="font-size:18px;opacity:${op};filter:drop-shadow(0 0 2px #000)">${k.icon}</div>`, iconSize:[20,20], iconAnchor:[10,10]})}).addTo(mapLayer)
+      .bindTooltip(`📡 ${k.label} → ${k.place} · ${Math.round(k.age)} хв тому · ${k.src}`, cfg.trackStyle === 'times' ? {direction:'right', className:'tlbl'} : {});
+  }
   for (const t of st.all) {
     if (t.d > cfg.radius * cfg.mapRange) continue;
     const col = tcol(t);
@@ -889,7 +944,8 @@ function settingsUI(){
   <div class="row"><button class="btn alt" id="testBtn">▶ Перевірити звук</button>${NATIVE ? '' : '<button class="btn alt" id="notifBtn">🔔 Дозволити сповіщення</button>'}</div>
   <h2>Telegram-моніторинг</h2>
   ${chk('tgOn','Читати Telegram-канали моніторингу')}
-  ${[['kpszsu','Повітряні сили'],['kudy_letyt','Ринда моніторить'],['raketa_trevoga','Чому тривога']].map(([k,l]) =>
+  ${NATIVE ? chk('tgMap','Показувати цілі з каналів на карті й радарі (📡 приблизно)') + num('tgMapMin','… за останні, хв',5,60,5) : ''}
+  ${[['kpszsu','Повітряні сили'],['kudy_letyt','Ринда моніторить'],['raketa_trevoga','Чому тривога'],['monitor_ukr','Monitor'],['eRadarrua','єРадар'],['vanek_nikolaev','Николаевский Ванек']].map(([k,l]) =>
     `<div class="row"><span>📡 ${l}</span><input type="checkbox" data-s="${k}" ${(cfg.tgSrc||{})[k] !== false ? 'checked' : ''}></div>`).join('')}
   ${chk('tgVoice','Озвучувати повідомлення')}
   <div class="note">Показувати й попереджати про:</div>
