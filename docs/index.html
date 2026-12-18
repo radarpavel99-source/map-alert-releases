@@ -44,6 +44,7 @@ nav button.on{color:#fff}
 .fr-add{display:flex;gap:6px;margin:8px 10px}.fr-add input{flex:1;min-width:0;padding:8px;border-radius:8px;border:1px solid #2a5;background:#0b2414;color:#dfe}
 #trkBar{position:absolute;top:8px;left:8px;right:8px;z-index:1000;display:flex;gap:6px;justify-content:center}
 #trkBar button{background:#0b2414e6;color:#cfe;border:1px solid #2a5;border-radius:16px;padding:6px 10px;font-size:12px}#trkBar button.on{background:#1f7a3a;color:#fff}
+#qt{display:flex;gap:6px;justify-content:center;margin:6px 10px 0}#qt button{flex:1;background:#0b2414;color:#9ab;border:1px solid #234;border-radius:10px;padding:7px 4px;font-size:13px}#qt button.on{background:#1f7a3a;color:#fff;border-color:#2a5}
 .card h3{margin:0 0 4px;font-size:15px}
 .card small{color:#9bb}
 .set h2{font-size:14px;color:var(--g);margin:18px 12px 6px;text-transform:uppercase;letter-spacing:.5px}
@@ -68,6 +69,7 @@ nav button.on{color:#fff}
   <main>
     <section class="view on" id="radarView">
       <div id="panel" class="clear">…</div>
+      <div id="qt"></div>
       <canvas id="cv"></canvas>
       <div id="table"></div>
     </section>
@@ -549,6 +551,13 @@ function setTiles(){ if (!map) return; if (tileLayer) map.removeLayer(tileLayer)
   tileLayer = L.tileLayer(MAP_TILES[cfg.mapStyle] || MAP_TILES.dark, {maxZoom:18}).addTo(map); tileLayer.bringToBack();
   const lab = MAP_LABELS[cfg.mapStyle] || (cfg.mapStyle in MAP_TILES ? null : MAP_LABELS.dark);
   if (lab) labelLayer = L.tileLayer(lab, {maxZoom:18, pane:'overlayPane'}).addTo(map); }
+function quickToggles(){   // sound / voice / vibration on/off right on the radar screen
+  const Q = $('qt'); if (!Q) return;
+  Q.innerHTML = [['sound','🔔 Звук'],['voice','🗣 Голос'],['vibrate','📳 Вібрація']].map(([k,l]) =>
+    `<button data-q="${k}" class="${cfg[k] ? 'on' : ''}">${l} ${cfg[k] ? 'увімк' : 'вимк'}</button>`).join('');
+  Q.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { cfg[b.dataset.q] = !cfg[b.dataset.q]; save(); quickToggles();
+    if (!cfg.sound || !cfg.voice) try { speechSynthesis.cancel(); } catch(e) {} });
+}
 function drawTracks(){
   const from = tracksFrom(); if (from === Infinity) return;
   const hm = ms => new Date(ms).toLocaleTimeString('uk-UA', {hour:'2-digit', minute:'2-digit'});
@@ -696,7 +705,7 @@ function settingsUI(){
   <div class="note">Дані: neptun.in.ua. Позиції приблизні (похибка до 10 км), швидкість і час підльоту — оцінка. Не замінює офіційних сигналів тривоги.</div>`;
   S.querySelectorAll('[data-k]').forEach(el => el.onchange = () => {
     const k = el.dataset.k; cfg[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? +el.value : el.value;
-    save(); if (k === 'compass' && cfg.compass) startCompass(); if (k === 'poll') schedule(); if (k === 'mapStyle') setTiles(); if (k === 'gps') watchGps(); st.alerted.clear(); poll(); });
+    save(); quickToggles(); if (k === 'compass' && cfg.compass) startCompass(); if (k === 'poll') schedule(); if (k === 'mapStyle') setTiles(); if (k === 'gps') watchGps(); st.alerted.clear(); poll(); });
   S.querySelectorAll('[data-g]').forEach(el => el.onchange = () => { cfg.tgKinds[el.dataset.g] = el.checked; save(); });
   S.querySelectorAll('[data-t]').forEach(el => el.onchange = () => { cfg.types[el.dataset.t] = el.checked; save(); });
   $('findBtn').onclick = async () => {
@@ -756,7 +765,7 @@ window.addEventListener('resize', drawRadar);
 // keep screen awake while the radar is open (where supported)
 if ('wakeLock' in navigator) document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && navigator.wakeLock.request('screen').catch(() => {}));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-save(); watchGps(); poll(); schedule(); pollAlerts(); setInterval(pollAlerts, 30000); requestAnimationFrame(tick); if (cfg.compass) startCompass();
+save(); quickToggles(); watchGps(); poll(); schedule(); pollAlerts(); setInterval(pollAlerts, 30000); requestAnimationFrame(tick); if (cfg.compass) startCompass();
 if (cfg.lat == null && NATIVE) show('setView');
 </script>
 </body>
