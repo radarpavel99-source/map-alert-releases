@@ -61,6 +61,8 @@ nav button.on{color:#fff}
 .leaflet-tooltip.tlbl{background:transparent;border:0;box-shadow:none;color:#fff;font-weight:700;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000;padding:0}.leaflet-tooltip.tlbl:before{display:none}
 #start{position:fixed;inset:0;background:#04140aee;z-index:4000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px}
 .note{font-size:12px;color:#8a9;padding:10px 12px}
+body.light{--bg:#eef3ef;background:#eef3ef;color:#111}body.light .card{background:#fff!important;color:#111}body.light nav{background:#dfe8e2}body.light nav button{color:#234}
+body.contrast{--bg:#000;background:#000;color:#fff}body.contrast .card{background:#000!important;border:2px solid #ff0!important;color:#fff}body.contrast nav button{color:#ff0}body.contrast .note{color:#fff!important;opacity:1}
 body.big{font-size:19px}body.big nav,body.big nav button{font-size:13px!important;padding:4px!important}body.big button,body.big .btn{font-size:18px;padding:12px 16px}body.big input[type=checkbox]{transform:scale(1.4)}
 </style>
 </head>
@@ -109,7 +111,7 @@ const TYPICAL_KMH = {jet:500, uav:170, fpv:90, missile:800, cruise:800, ballisti
 const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   radarRange:2, rings:'5,10,15,20,25,30', ringStep:10, sweep:'dashed', labels:true, bg:'dark', names:true, courseKm:30,
   mapStyle:'dark', mapRange:3,
-  privacy:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:false,uav:false,info:false}, nearKm:5, attentionKm:10, zoneRepeat:30, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
+  privacy:true, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:false,uav:false,info:false}, nearKm:5, attentionKm:10, zoneRepeat:30, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem('cfg') || '{}'));
 cfg.types = Object.assign({}, DEF.types, cfg.types || {});
@@ -340,12 +342,13 @@ function schedule(){ clearInterval(timer); timer = setInterval(poll, Math.max(5,
 
 // ---------- alerts ----------
 let audio = null;
+let curVol = 1;
 function beep(n=3, f=1000){
   if (!cfg.sound) return;
   if (NATIVE && NATIVE.beep && cfg.ignoreSilent) return NATIVE.beep(n);   // alarm stream: sounds in silent mode
   try { audio = audio || new (window.AudioContext || window.webkitAudioContext)();
     for (let i=0;i<n;i++){ const o=audio.createOscillator(), g=audio.createGain(); o.frequency.value=f; o.connect(g); g.connect(audio.destination);
-      g.gain.value=.3; o.start(audio.currentTime+i*.4); o.stop(audio.currentTime+i*.4+.22); } } catch(e){}
+      g.gain.value=.3*curVol; o.start(audio.currentTime+i*.4); o.stop(audio.currentTime+i*.4+.22); } } catch(e){}
 }
 function say(text){
   if (!cfg.sound || !cfg.voice) return;
@@ -353,7 +356,7 @@ function say(text){
   if (NATIVE && NATIVE.speak) return NATIVE.speak(text);
   try { const u = new SpeechSynthesisUtterance(text); u.lang = 'uk-UA';
     const v = speechSynthesis.getVoices().find(v => v.lang.startsWith('uk')) || speechSynthesis.getVoices().find(v => v.lang.startsWith('ru'));
-    if (v) u.voice = v; speechSynthesis.speak(u); } catch(e){}
+    if (v) u.voice = v; u.volume = curVol; speechSynthesis.speak(u); } catch(e){}
 }
 function vib(p){ if (cfg.vibrate && navigator.vibrate) navigator.vibrate(p); }
 function banner(text, bg){ const b=$('banner'); b.textContent=text; b.style.background = bg || '#b00020'; b.style.display='block'; clearTimeout(b._t); b._t=setTimeout(()=>b.style.display='none',8000); b.onclick=()=>b.style.display='none'; }
@@ -401,10 +404,11 @@ function alerts(){
     }
   }
   if (zFire) { const [t, lvl] = zFire;
+      curVol = (lvl === 2 ? cfg.volNear : cfg.volAttn) / 100;
       beep(lvl === 2 ? 5 : 3, lvl === 2 ? 1600 : 1200); vib(lvl === 2 ? [800,200,800,200,800] : [400,200,400]);
-      say(lvl === 2 ? `Ціль поруч! ${tname(t)}. ${Math.round(t.d)} кілометри. Укриття!` : `Особлива увага. ${tname(t)}. ${Math.round(t.d)} кілометрів.`);
+      if (lvl === 2 ? cfg.voiceNear : cfg.voiceAttn) say(lvl === 2 ? `Ціль поруч! ${tname(t)}. ${Math.round(t.d)} кілометри. Укриття!` : `Особлива увага. ${tname(t)}. ${Math.round(t.d)} кілометрів.`);
       banner(`${lvl === 2 ? '🔴 ЦІЛЬ ПОРУЧ — УКРИТТЯ!' : '🟠 ОСОБЛИВА УВАГА'}\n${tname(t)} — ${t.d.toFixed(1)} км${t.eta != null ? ' · підліт ' + fmtEta(t) : ''}${shelterLine()}`, lvl === 2 ? '#c00000' : '#c06a00');
-      notify(lvl === 2 ? 'ЦІЛЬ ПОРУЧ' : 'Особлива увага', `${tname(t)} — ${t.d.toFixed(1)} км`);
+      notify(lvl === 2 ? 'ЦІЛЬ ПОРУЧ' : 'Особлива увага', `${tname(t)} — ${t.d.toFixed(1)} км`); curVol = 1;
   }
   st.zone = zTop;
   const close = new Set(st.all.filter(t => t.d <= cfg.autoKm && typeOn(t)).map(t => t.id));
@@ -543,6 +547,12 @@ function drawRadar(){
   if (cfg.sweep === 'trail') for (let i=0;i<8;i++){ ctx.fillStyle = `rgba(40,160,80,${0.12-i*0.014})`; ctx.beginPath(); ctx.moveTo(C[0],C[1]);
     ctx.arc(C[0],C[1],R,a-Math.PI/2-(i+1)*0.05,a-Math.PI/2-i*0.05); ctx.fill(); }
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(C[0],C[1],4,0,7); ctx.fill();
+  // friends and own places on the radar
+  if (cfg.friendsRadar) for (const f of cfg.friends) { const d = dist(cfg.lat,cfg.lon,f.lat,f.lon); if (d > rng || d < .3) continue;
+    const b = (brg(cfg.lat,cfg.lon,f.lat,f.lon) - rot())*D2R, x = C[0]+Math.sin(b)*d*sc, y = C[1]-Math.cos(b)*d*sc;
+    const hot = st.all.some(t => dist(f.lat,f.lon,t.lat,t.lon) <= cfg.friendNearKm);
+    ctx.fillStyle = hot ? '#ff4d4d' : '#4fc3f7'; ctx.beginPath(); ctx.arc(x,y-3,3.5,0,7); ctx.fill(); ctx.beginPath(); ctx.arc(x,y+5,6,Math.PI,0); ctx.fill();
+    ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(f.name, x, y+18); }
   // targets
   spots = [];
   for (const t of st.all) {
@@ -552,6 +562,10 @@ function drawRadar(){
     const col = tcol(t), near = t.d <= cfg.radius, s = near ? 7 : 5;
     if (t.heading != null) { const h = (t.heading - rot())*D2R, L = cfg.courseKm*sc; ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.setLineDash([5,4]);
       ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+Math.sin(h)*L, y-Math.cos(h)*L); ctx.stroke(); ctx.setLineDash([]);
+      if (cfg.cone && t.speed) { const k5 = Math.min(t.speed/12, cfg.radius/2)*sc, k10 = Math.min(t.speed/6, cfg.radius)*sc, w = 15*D2R;   // forecast: where it can be in 5 and 10 min
+        ctx.fillStyle = col + '30'; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+Math.sin(h-w)*k10, y-Math.cos(h-w)*k10); ctx.lineTo(x+Math.sin(h+w)*k10, y-Math.cos(h+w)*k10); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = col; ctx.font = '9px sans-serif'; ctx.textAlign = 'center';
+        for (const [k,lb] of [[k5,'5хв'],[k10,'10хв']]) { const px = x+Math.sin(h)*k, py = y-Math.cos(h)*k; ctx.beginPath(); ctx.arc(px,py,2,0,7); ctx.fill(); ctx.fillText(lb, px, py-4); } }
 }
     drawTarget(ctx, x, y, t, s, col, (near || col === '#000000') ? '#fff' : null, near ? 2 : 1);
     if (st.sel === t.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x,y,s+5,0,7); ctx.stroke(); }
@@ -613,7 +627,8 @@ function setTiles(){ if (!map) return; if (tileLayer) map.removeLayer(tileLayer)
 function quickToggles(){   // sound / voice / vibration on/off right on the radar screen
   const Q = $('qt'); if (!Q) return;
   Q.innerHTML = [['sound','🔔 Звук'],['voice','🗣 Голос'],['vibrate','📳 Вібрація']].map(([k,l]) =>
-    `<button data-q="${k}" class="${cfg[k] ? 'on' : ''}">${l} ${cfg[k] ? 'увімк' : 'вимк'}</button>`).join('');
+    `<button data-q="${k}" class="${cfg[k] ? 'on' : ''}">${l} ${cfg[k] ? 'увімк' : 'вимк'}</button>`).join('') + '<button id="sosBtn" style="background:#8b0000;color:#fff">🆘 Я в укритті</button>';
+  $('sosBtn').onclick = () => shareText('Я в укритті 🛡 Зі мною все добре.');
   Q.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { cfg[b.dataset.q] = !cfg[b.dataset.q]; save(); quickToggles();
     if (!cfg.sound || !cfg.voice) try { speechSynthesis.cancel(); } catch(e) {} });
 }
@@ -665,14 +680,19 @@ function statsHtml(){
     hours[new Date(best[1][0]).getHours()]++;
     const dn = dirName(brg(cfg.lat, cfg.lon, pts[0][1], pts[0][2])); dirs[dn] = (dirs[dn] || 0) + 1;
   }
-  if (!n) return `<div class="card"><h3>📊 За добу</h3><div class="note">Біля вас (${cfg.radius} км) цілей не зафіксовано. Статистика збирається, поки програма відкрита.</div></div>`;
+  const wk = JSON.parse(localStorage.getItem('week') || '{}'), today = new Date().toISOString().slice(0,10);
+  wk[today] = Math.max(wk[today] || 0, n); Object.keys(wk).sort().slice(0,-7).forEach(k => delete wk[k]); localStorage.setItem('week', JSON.stringify(wk));
+  const days = Object.keys(wk).sort(), wm = Math.max(1, ...days.map(k => wk[k]));
+  const week = `<div class="card"><h3>📅 За тиждень біля вас</h3><div style="display:flex;gap:6px;align-items:flex-end;height:60px">${days.map(k =>
+    `<div style="flex:1;text-align:center;font-size:11px"><div style="background:${wk[k] ? '#d62828' : '#1f3a28'};height:${Math.max(2, wk[k]/wm*40)}px"></div>${'НдПнВтСрЧтПтСб'.substr(new Date(k).getDay()*2,2)}<br><b>${wk[k]}</b></div>`).join('')}</div></div>`;
+  if (!n) return week + `<div class="card"><h3>📊 За добу</h3><div class="note">Біля вас (${cfg.radius} км) цілей не зафіксовано. Статистика збирається, поки програма відкрита.</div></div>`;
   const mx = Math.max(...hours), top = Object.entries(dirs).sort((a,b) => b[1]-a[1])[0];
   const bars = hours.map((v,h) => `<div title="${h}:00 — ${v}" style="flex:1;align-self:flex-end;height:${mx ? Math.max(2, v/mx*40) : 2}px;background:${v ? '#d62828' : '#1f3a28'}"></div>`).join('');
   return `<div class="card"><h3>📊 За добу біля вас (${cfg.radius} км): ${n}</h3>
     <div>${Object.entries(byType).map(([k,v]) => `${String(k).replace(/[<>&]/g,"")}: <b>${v}</b>`).join(' · ')}</div>
     <div>Найчастіше заходили з напрямку: <b>${top[0]}</b></div>
     <div style="display:flex;gap:1px;height:42px;margin-top:6px">${bars}</div>
-    <div style="display:flex;justify-content:space-between;font-size:11px;opacity:.7"><span>0</span><span>6</span><span>12</span><span>18</span><span>23</span></div></div>`;
+    <div style="display:flex;justify-content:space-between;font-size:11px;opacity:.7"><span>0</span><span>6</span><span>12</span><span>18</span><span>23</span></div></div>` + week;
 }
 // ---------- replay: play the routes of the alert / day quickly on the map ----------
 let replay = null;
@@ -724,6 +744,8 @@ function drawMap(){
     if (t.d > cfg.radius * cfg.mapRange) continue;
     const col = tcol(t);
     if (t.heading != null) L.polyline([[t.lat,t.lon], dest(t.lat,t.lon,t.heading,cfg.courseKm)], {color:col, weight:2, dashArray:'6 6'}).addTo(mapLayer);
+    if (cfg.cone && t.speed && t.heading != null) L.polygon([[t.lat,t.lon], dest(t.lat,t.lon,t.heading-15,Math.min(t.speed/6,cfg.radius)), dest(t.lat,t.lon,t.heading,Math.min(t.speed/6,cfg.radius)), dest(t.lat,t.lon,t.heading+15,Math.min(t.speed/6,cfg.radius))], {color:col, weight:1, fillOpacity:.15, dashArray:'3 4'}).addTo(mapLayer)
+      .bindTooltip('Можливе місце за 10 хв');
     if (t.uncertaintyKm) L.circle([t.lat,t.lon], {radius:t.uncertaintyKm*1000, color:col, weight:1, fillOpacity:.08}).addTo(mapLayer);
     const sz = t.d <= cfg.radius ? 30 : 24, sh = SHAPES[shapeOf(t)];
     const svg = sh ? `<svg width="${sz}" height="${sz}" viewBox="-1.3 -1.3 2.6 2.6" style="transform:rotate(${t.heading ?? 0}deg)"><polygon points="${sh.map(p => p.join(',')).join(' ')}" fill="${col}" stroke="#fff" stroke-width="${t.d <= cfg.radius ? .14 : .08}"/></svg>`
@@ -824,6 +846,14 @@ function settingsUI(){
   ${num('nightKm','Вночі попереджати ближче, км',1,100)}
   ${chk('allClear','Сповіщати про відбій тривоги')}
   ${chk('big','Великий шрифт і кнопки')}
+  ${sel('theme','Тема',{dark:'Темна',light:'Світла',contrast:'Контрастна (слабкий зір)'})}
+  ${chk('cone','Прогноз: де ціль буде за 5 і 10 хв')}
+  ${chk('friendsRadar','Показувати друзів і свої місця на радарі')}
+  <h3>Голос і гучність</h3>
+  ${chk('voiceNear','Голос для «Ціль поруч»')}
+  ${num('volNear','Гучність «Ціль поруч», %',10,100,10)}
+  ${chk('voiceAttn','Голос для «Особлива увага»')}
+  ${num('volAttn','Гучність «Особлива увага», %',10,100,10)}
   <div class="row"><button class="btn alt" id="testBtn">▶ Перевірити звук</button>${NATIVE ? '' : '<button class="btn alt" id="notifBtn">🔔 Дозволити сповіщення</button>'}</div>
   <h2>Повітряні сили (Telegram)</h2>
   ${chk('tgOn','Читати канал Повітряних сил')}
@@ -905,6 +935,6 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
 save(); quickToggles(); watchGps(); poll(); schedule(); pollAlerts(); setInterval(pollAlerts, 30000); requestAnimationFrame(tick); if (cfg.compass) startCompass();
 if (cfg.lat == null && NATIVE) show('setView');
 </script>
-<script>setInterval(()=>document.body.classList.toggle('big',!!cfg.big),500)</script>
+<script>setInterval(()=>{const c=document.body.classList;c.toggle('big',!!cfg.big);c.toggle('light',cfg.theme==='light');c.toggle('contrast',cfg.theme==='contrast')},500)</script>
 </body>
 </html>
