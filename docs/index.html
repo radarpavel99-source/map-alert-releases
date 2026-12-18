@@ -108,10 +108,11 @@ const TYPICAL_KMH = {jet:500, uav:170, fpv:90, missile:800, cruise:800, ballisti
 const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   radarRange:2, rings:'5,10,15,20,25,30', ringStep:10, sweep:'dashed', labels:true, bg:'dark', names:true, courseKm:30,
   mapStyle:'dark', mapRange:3,
-  compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:false,uav:false,info:false}, nearKm:5, attentionKm:10, zoneRepeat:30, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
+  privacy:true, compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:false,uav:false,info:false}, nearKm:5, attentionKm:10, zoneRepeat:30, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem('cfg') || '{}'));
 cfg.types = Object.assign({}, DEF.types, cfg.types || {});
+if (!cfg.privacySet) { cfg.privacySet = true; cfg.privacy = true; }  // one-time: private by default
 if (!cfg.mapBgSet) { cfg.mapBgSet = true; if (cfg.bg === 'classic') { cfg.bg = 'dark'; cfg.names = true; } }  // one-time: map under the radar
 if (!cfg.compassSet) { cfg.compassSet = true; cfg.compass = true; }  // one-time: turn compass mode on
 if (!cfg.trackStyleSet) { cfg.trackStyleSet = true; cfg.trackStyle = 'times'; }  // one-time: routes with start/end time
@@ -417,6 +418,7 @@ function rings(rng){
 }
 function loadTile(url){ return new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = url; }); }
 async function buildBg(size, rng){
+  if (cfg.privacy) return null;   // private mode: no map servers at all (district borders are built in)
   const urls = [BG[cfg.bg], cfg.names ? LABELS : null].filter(Boolean);
   if (!urls.length) return null;
   const R = size/2, wantMpp = rng*1000/R, cos = Math.cos(cfg.lat*D2R);
@@ -443,13 +445,14 @@ function drawRadar(){
   ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
   if (cfg.lat == null) { ctx.fillStyle='#7CFC9A'; ctx.font='15px sans-serif'; ctx.textAlign='center'; ctx.fillText('Вкажіть місце в налаштуваннях', W/2, H/2); return; }
   const C = [W/2, H/2], R = Math.min(W,H)/2 - 18, rng = Math.max(cfg.radius * cfg.radarRange, 10), sc = R/rng;
-  const key = [cfg.bg, cfg.names, Math.round(R), rng, cfg.lat, cfg.lon].join();
+  const key = [cfg.privacy, cfg.bg, cfg.names, Math.round(R), rng, cfg.lat, cfg.lon].join();
   if (key !== bgKey) { bgKey = key; bgImg = null; buildBg(Math.round(R*2), rng).then(c => { if (bgKey === key) bgImg = c; }); }
   ctx.fillStyle = '#04140a'; ctx.beginPath(); ctx.arc(C[0],C[1],R,0,7); ctx.fill();
   if (bgImg) { ctx.save(); ctx.translate(C[0], C[1]); ctx.rotate(-rot()*D2R); ctx.drawImage(bgImg, -R, -R, R*2, R*2); ctx.restore(); }
   if (cfg.alertAreas) { const ak = [AREAS.ver, Math.round(R), rng, cfg.lat, cfg.lon].join();
     if (ak !== alertKey) { alertKey = ak; alertImg = buildAlertImg(Math.round(R*2), rng); }
     if (alertImg) { ctx.save(); ctx.translate(C[0], C[1]); ctx.rotate(-rot()*D2R); ctx.drawImage(alertImg, -R, -R, R*2, R*2); ctx.restore(); } }
+  if (cfg.names && (cfg.privacy || cfg.bg === 'classic')) drawPlaceNames(ctx, C, R, rng);
   ctx.lineWidth = 1; ctx.strokeStyle = '#1f7a3a'; ctx.fillStyle = '#3fbf6a'; ctx.font = '10px monospace'; ctx.textAlign = 'left';
   const rl = rings(rng), every = Math.floor(rl.length/12) + 1;
   rl.forEach((km,i) => { const r = km*sc; if (r < 6) return; ctx.lineWidth = (km===10||km===30||km%50===0) ? 2 : 1;
@@ -544,10 +547,12 @@ function initMap(){
   if (map) return;
   map = L.map('map', {zoomControl:false, attributionControl:false}).setView([cfg.lat ?? 49, cfg.lon ?? 31.5], cfg.lat != null ? 9 : 6);
   drawAlertsLayer(); mapLayer = L.layerGroup().addTo(map); meLayer = L.layerGroup().addTo(map);
+  map.on('moveend zoomend', drawPlaceLayer);
   setTiles();
 }
 let labelLayer = null;
 function setTiles(){ if (!map) return; if (tileLayer) map.removeLayer(tileLayer); if (labelLayer) { map.removeLayer(labelLayer); labelLayer = null; }
+  if (cfg.privacy) { tileLayer = null; $('map').style.background = '#0d1a12'; return; }   // private: only built-in borders
   tileLayer = L.tileLayer(MAP_TILES[cfg.mapStyle] || MAP_TILES.dark, {maxZoom:18}).addTo(map); tileLayer.bringToBack();
   const lab = MAP_LABELS[cfg.mapStyle] || (cfg.mapStyle in MAP_TILES ? null : MAP_LABELS.dark);
   if (lab) labelLayer = L.tileLayer(lab, {maxZoom:18, pane:'overlayPane'}).addTo(map); }
@@ -557,6 +562,41 @@ function quickToggles(){   // sound / voice / vibration on/off right on the rada
     `<button data-q="${k}" class="${cfg[k] ? 'on' : ''}">${l} ${cfg[k] ? 'увімк' : 'вимк'}</button>`).join('');
   Q.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { cfg[b.dataset.q] = !cfg[b.dataset.q]; save(); quickToggles();
     if (!cfg.sound || !cfg.voice) try { speechSynthesis.cancel(); } catch(e) {} });
+}
+// built-in place names (GeoNames, CC BY 4.0): no map server needed
+let PLACES = [];
+fetch('lib/places.json').then(r => r.json()).then(d => { PLACES = d; if (map) drawMap(); }).catch(() => {});
+function pickPlaces(list, fit, max){   // biggest first, skip ones that would overlap
+  const boxes = [], out = [];
+  for (const p of list) { const b = fit(p); if (!b) continue;
+    if (boxes.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) continue;
+    boxes.push(b); out.push([p, b]); if (out.length >= max) break; }
+  return out;
+}
+function drawPlaceNames(ctx, C, R, rng){
+  const sc = R / rng, cl = Math.cos(cfg.lat*D2R), a = -rot()*D2R, ca = Math.cos(a), sa = Math.sin(a);
+  ctx.save(); ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+  const picked = pickPlaces(PLACES, p => {
+    const dx = (p[2]-cfg.lon)*cl*111.32*sc, dy = -(p[1]-cfg.lat)*110.57*sc;
+    const x = C[0] + dx*ca - dy*sa, y = C[1] + dx*sa + dy*ca;
+    if ((x-C[0])**2 + (y-C[1])**2 > (R-12)**2) return null;
+    const w = ctx.measureText(p[0]).width/2 + 3; return [x-w, y-14, x+w, y+3, x, y];
+  }, 28);
+  for (const [p, b] of picked) { const [x, y] = [b[4], b[5]];
+    ctx.fillStyle = '#cfe8d6'; ctx.beginPath(); ctx.arc(x, y, 1.6, 0, 7); ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText(p[0], x, y-4); ctx.fillText(p[0], x, y-4); }
+  ctx.restore();
+}
+let placeLayer = null;
+function drawPlaceLayer(){
+  if (!map) return; if (placeLayer) { map.removeLayer(placeLayer); placeLayer = null; }
+  if (!(cfg.privacy && cfg.names) || !PLACES.length) return;
+  const b = map.getBounds(), pt = ll => map.latLngToContainerPoint(ll);
+  placeLayer = L.layerGroup().addTo(map);
+  for (const [p] of pickPlaces(PLACES, p => { if (!b.contains([p[1],p[2]])) return null; const q = pt([p[1],p[2]]), w = p[0].length*3.6 + 4;
+      return [q.x-w, q.y-16, q.x+w, q.y+4]; }, 60))
+    L.marker([p[1],p[2]], {interactive:false, icon: L.divIcon({className:'', iconSize:[0,0],
+      html:`<div style="transform:translate(-50%,-100%);white-space:nowrap;font:11px sans-serif;color:#dfeee4;text-shadow:0 0 3px #000,0 0 3px #000">${esc(p[0])}</div><div style="position:absolute;left:-2px;top:-2px;width:4px;height:4px;border-radius:2px;background:#cfe8d6"></div>`})}).addTo(placeLayer);
 }
 function drawTracks(){
   const from = tracksFrom(); if (from === Infinity) return;
@@ -583,7 +623,7 @@ function trkBar(){
   B.querySelectorAll('[data-tk]').forEach(b => b.onclick = () => { cfg.tracks = b.dataset.tk; save(); trkBar(); drawMap(); });
 }
 function drawMap(){
-  trkBar();
+  trkBar(); drawPlaceLayer();
   if (!map) return;
   mapLayer.clearLayers(); meLayer.clearLayers();
   cfg.friends.forEach(f => L.marker([f.lat,f.lon], {icon: L.divIcon({className:'', html:'<div style="font-size:22px;line-height:22px">👤</div>', iconSize:[22,22], iconAnchor:[11,11]})}).addTo(meLayer).bindTooltip(f.name, {permanent:true, direction:'top', className:'tlbl'}));
@@ -663,6 +703,8 @@ function settingsUI(){
   ${chk('alertAreas','Райони з тривогою (червоні / жовті)')}
   ${chk('labels','Підписи цілей (відстань, швидкість, підліт)')}
   ${sel('trackStyle','Вигляд маршрутів цілей',{fade:'Хвіст, що згасає',line:'Суцільна лінія',dots:'Лінія з точками',times:'Лінія з часом початку й кінця'})}
+  <div class="note" style="color:#9fe8b0">🔒 <b>Режим приватності</b>: без карт з інтернету. Ваше місце, друзі й маршрути нікуди не передаються; програма лише завантажує загальний список цілей і тривог (без ваших координат). Назви населених пунктів вбудовані (GeoNames, CC BY 4.0).</div>
+  ${chk('privacy','Режим приватності (без онлайн-карт)')}
   ${chk('degGrid','Градусна сітка (0–360°)')}
   ${chk('compass','Радар за компасом (верх = куди дивиться телефон)')}
   <h3>Друзі</h3>
@@ -705,7 +747,7 @@ function settingsUI(){
   <div class="note">Дані: neptun.in.ua. Позиції приблизні (похибка до 10 км), швидкість і час підльоту — оцінка. Не замінює офіційних сигналів тривоги.</div>`;
   S.querySelectorAll('[data-k]').forEach(el => el.onchange = () => {
     const k = el.dataset.k; cfg[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? +el.value : el.value;
-    save(); quickToggles(); if (k === 'compass' && cfg.compass) startCompass(); if (k === 'poll') schedule(); if (k === 'mapStyle') setTiles(); if (k === 'gps') watchGps(); st.alerted.clear(); poll(); });
+    save(); quickToggles(); if (k === 'compass' && cfg.compass) startCompass(); if (k === 'poll') schedule(); if (k === 'mapStyle' || k === 'privacy') setTiles(); if (k === 'gps') watchGps(); st.alerted.clear(); poll(); });
   S.querySelectorAll('[data-g]').forEach(el => el.onchange = () => { cfg.tgKinds[el.dataset.g] = el.checked; save(); });
   S.querySelectorAll('[data-t]').forEach(el => el.onchange = () => { cfg.types[el.dataset.t] = el.checked; save(); });
   $('findBtn').onclick = async () => {
