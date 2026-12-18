@@ -61,6 +61,7 @@ nav button.on{color:#fff}
 .leaflet-tooltip.tlbl{background:transparent;border:0;box-shadow:none;color:#fff;font-weight:700;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000;padding:0}.leaflet-tooltip.tlbl:before{display:none}
 #start{position:fixed;inset:0;background:#04140aee;z-index:4000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px}
 .note{font-size:12px;color:#8a9;padding:10px 12px}
+body.big{font-size:19px}body.big nav,body.big nav button{font-size:13px!important;padding:4px!important}body.big button,body.big .btn{font-size:18px;padding:12px 16px}body.big input[type=checkbox]{transform:scale(1.4)}
 </style>
 </head>
 <body>
@@ -108,7 +109,7 @@ const TYPICAL_KMH = {jet:500, uav:170, fpv:90, missile:800, cruise:800, ballisti
 const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   radarRange:2, rings:'5,10,15,20,25,30', ringStep:10, sweep:'dashed', labels:true, bg:'dark', names:true, courseKm:30,
   mapStyle:'dark', mapRange:3,
-  privacy:true, compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:false,uav:false,info:false}, nearKm:5, attentionKm:10, zoneRepeat:30, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
+  privacy:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:false,uav:false,info:false}, nearKm:5, attentionKm:10, zoneRepeat:30, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem('cfg') || '{}'));
 cfg.types = Object.assign({}, DEF.types, cfg.types || {});
@@ -159,7 +160,11 @@ async function pollAlerts(){
     (a.oblasts || []).forEach(x => m['o:' + x.key] = x.level); (a.raions || []).forEach(x => m['r:' + x.key] = x.level);
     const v = JSON.stringify(m); if (v !== AREAS.ver) { AREAS.alerts = m; AREAS.ver = v; drawAlertsLayer(); }
     if (cfg.lat != null && AREAS.raions) { const on = !!areaAt(cfg.lat, cfg.lon).level;   // remember when the alert at my place began
-      if (on && !cfg.alertOn) { cfg.alertStart = Date.now(); } cfg.alertOn = on; save(); } } catch(e) {}
+      const me = areaAt(cfg.lat, cfg.lon); cfg.myRaion = me.rkey || ''; cfg.myOblast = me.okey || '';   // the background service checks these keys
+      if (on && !cfg.alertOn) { cfg.alertStart = Date.now(); }
+      if (!on && cfg.alertOn && cfg.allClear) {   // all clear
+        banner('✅ ВІДБІЙ ТРИВОГИ\n' + (me.raion || cfg.name || ''), '#1f6b3a'); notify('Відбій тривоги', me.raion || cfg.name || ''); say('Відбій тривоги.'); }
+      cfg.alertOn = on; save(); } } catch(e) {}
 }
 const alertColor = lvl => lvl === 'red' ? [214,40,40] : lvl === 'yellow' ? [255,159,28] : null;
 function areaLevel(f, kind){ return AREAS.alerts[(kind === 'o' ? 'o:' : 'r:') + f.properties.key]; }
@@ -220,7 +225,7 @@ function areaAt(lat, lon){   // {level, name} of the district / oblast covering 
   for (const [kind, fc] of [['o', AREAS.oblasts], ['r', AREAS.raions]]) if (fc) for (const f of fc.features) {
     let inside = false; for (const r of geoRings(f.geometry)) if (inRing(lon, lat, r)) inside = !inside;
     if (!inside) continue;
-    const lv = areaLevel(f, kind); if (kind === 'o') out.oblast = f.properties.region || ''; else out.raion = f.properties.rayon || '';
+    const lv = areaLevel(f, kind); if (kind === 'o') { out.oblast = f.properties.region || ''; out.okey = f.properties.key; } else { out.raion = f.properties.rayon || ''; out.rkey = f.properties.key; }
     if (lv === 'red' || (lv && !out.level)) out.level = lv;
   }
   return out;
@@ -239,6 +244,45 @@ function friendsCheck(list){
   if ($('friendsView').classList.contains('on')) renderFriends();
 }
 let frSearch = [];
+// ---------- shelters, quick messages, backup (all stored only on this device) ----------
+function shelterLine(){ const n = nearestShelter(); return n ? `\n🛡 Укриття: ${n.s.name} — ${fmtDist(n.d)} ${dirName(n.b)}` : ''; }
+function nearestShelter(){
+  if (cfg.lat == null || !cfg.shelters.length) return null;
+  return cfg.shelters.map(s => ({s, d: dist(cfg.lat, cfg.lon, s.lat, s.lon), b: brg(cfg.lat, cfg.lon, s.lat, s.lon)})).sort((a,b) => a.d - b.d)[0];
+}
+const fmtDist = d => d < 1 ? Math.round(d*1000) + ' м' : d.toFixed(1) + ' км';
+function shareText(text){   // the user picks the app; no coordinates are added
+  if (NATIVE && NATIVE.share) return NATIVE.share(text);
+  if (navigator.share) return navigator.share({text}).catch(() => {});
+  navigator.clipboard && navigator.clipboard.writeText(text); banner('Скопійовано: ' + text, '#1f6b3a');
+}
+function extrasHtml(){
+  const n = nearestShelter();
+  return `<div class="card"><h3>💬 Швидке повідомлення</h3>
+    <div class="note">Відкриє вибір програми (SMS, Telegram, Viber…). Координати не додаються.</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" data-msg="Я в укритті 🛡">🛡 Я в укритті</button>
+    <button class="btn" data-msg="У мене все добре ✅">✅ Все добре</button><button class="btn" data-msg="Вихожу з укриття, все спокійно">🚶 Виходжу</button></div></div>
+  <div class="card"><h3>🛡 Мої укриття</h3>
+    ${n ? `<div>Найближче: <b>${esc(n.s.name)}</b> — ${fmtDist(n.d)} ${dirName(n.b)}</div>` : '<div class="note">Додайте укриття, щоб бачити напрямок до нього на радарі.</div>'}
+    ${cfg.shelters.map((s,i) => `<div style="font-size:13px">· ${esc(s.name)} <a href="#" data-sdel="${i}" style="color:#f88">видалити</a></div>`).join('')}
+    <div class="fr-add"><input id="shName" placeholder="Назва (напр. «Підвал будинку»)"><button class="btn" id="shAdd">Додати тут</button></div>
+    <div class="note">«Додати тут» бере ваше поточне місце (GPS). Зберігається лише на телефоні.</div></div>
+  <div class="card"><h3>💾 Резервна копія</h3>
+    <div class="note">Друзі, укриття й налаштування — у вигляді тексту. Перенесіть його на новий телефон будь-яким способом.</div>
+    <div style="display:flex;gap:6px"><button class="btn" id="bkOut">Зберегти копію</button><button class="btn" id="bkIn">Відновити</button></div>
+    <textarea id="bkTxt" style="display:none;width:100%;height:90px;margin-top:6px;background:#0b2414;color:#dfe;border:1px solid #2a5;border-radius:8px"></textarea></div>`;
+}
+function bindExtras(){
+  document.querySelectorAll('[data-msg]').forEach(b => b.onclick = () => shareText(b.dataset.msg));
+  document.querySelectorAll('[data-sdel]').forEach(a => a.onclick = e => { e.preventDefault(); cfg.shelters.splice(a.dataset.sdel, 1); save(); renderFriends(); });
+  $('shAdd').onclick = () => { const add = (la, lo) => { cfg.shelters.push({name: $('shName').value.trim() || 'Укриття', lat: +la.toFixed(5), lon: +lo.toFixed(5)}); save(); renderFriends(); };
+    if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => add(p.coords.latitude, p.coords.longitude), () => cfg.lat != null && add(cfg.lat, cfg.lon), {enableHighAccuracy:true, timeout:15000});
+    else if (cfg.lat != null) add(cfg.lat, cfg.lon); };
+  $('bkOut').onclick = () => { const t = 'MAPALERT1:' + btoa(unescape(encodeURIComponent(cfgJson()))); $('bkTxt').style.display = 'block'; $('bkTxt').value = t; shareText(t); };
+  $('bkIn').onclick = () => { const T = $('bkTxt'); if (T.style.display !== 'block' || !T.value.trim()) { T.style.display = 'block'; T.value = ''; T.placeholder = 'Вставте сюди текст копії й натисніть «Відновити» ще раз'; return; }
+    try { const d = JSON.parse(decodeURIComponent(escape(atob(T.value.trim().replace(/^MAPALERT1:/, ''))))); Object.assign(cfg, d); save(); banner('✅ Відновлено', '#1f6b3a'); renderFriends(); }
+    catch(e) { banner('Не вдалося прочитати копію'); } };
+}
 function renderFriends(){
   const V = $('friendsView');
   const lvl = l => l === 'red' ? ['ТРИВОГА','#b00020'] : l === 'yellow' ? ['загроза','#b8860b'] : ['спокійно','#1f6b3a'];
@@ -250,7 +294,7 @@ function renderFriends(){
       ${th.slice(1,4).map(x => `<div style="opacity:.8;font-size:13px">· ${tname(x.t)} ${x.d.toFixed(0)} км ${dirName(brg(f.lat,f.lon,x.t.lat,x.t.lon))}</div>`).join('')}
       <div style="margin-top:6px"><button class="btn" data-map="${i}">На карті</button> <button class="btn" style="background:#5a1f1f" data-del="${i}">Видалити</button></div></div>`; }).join('');
   if (!$('frName')) {   // build the form once: live data refreshes must not wipe what is being typed
-    V.innerHTML = `<div class="card"><h3>Додати друга</h3>
+    V.innerHTML = `<div class="card"><h3>Додати друга або своє місце</h3>
     <div class="fr-add"><input id="frName" placeholder="Імʼя"></div>
     <div class="fr-add"><input id="frQ" placeholder="Населений пункт"><button class="btn" id="frFind">Знайти</button></div><div id="frRes" class="results"></div>
     <div class="note">Сповіщення, коли ціль ближче ${cfg.friendNearKm} км до друга (змінюється в налаштуваннях).</div></div>` + '<div id="frCards"></div>';
@@ -260,7 +304,8 @@ function renderFriends(){
         cfg.friends.push({name: $('frName').value.trim() || r.n, place: placeName(r), lat: r.a, lon: r.g}); save();
       $('frName').value = $('frQ').value = ''; $('frRes').innerHTML = ''; friendsCheck(st.all); renderFriends(); }); };
   }
-  $('frCards').innerHTML = cards || '<div class="card">Друзів ще немає</div>';
+  $('frCards').innerHTML = (cards || '<div class="card">Друзів ще немає. Сюди ж можна додати свої місця: «Дім», «Робота», «Дача».</div>') + extrasHtml();
+  bindExtras();
   V.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (confirm('Видалити ' + cfg.friends[b.dataset.del].name + '?')) { cfg.friends.splice(b.dataset.del, 1); save(); renderFriends(); } });
   V.querySelectorAll('[data-map]').forEach(b => b.onclick = () => { const f = cfg.friends[b.dataset.map]; show('mapView'); setTimeout(() => map.setView([f.lat, f.lon], 10), 120); });
 }
@@ -316,9 +361,15 @@ function notify(title, body){
   if (NATIVE) return; // the Android service shows notifications itself
   if ('Notification' in window && Notification.permission === 'granted') try { new Notification(title, {body, tag:'mapalert'}); } catch(e){}
 }
+function nightNow(){
+  if (!cfg.nightOn) return false;
+  const h = new Date().getHours(), a = +cfg.nightFrom, b = +cfg.nightTo;
+  return a > b ? (h >= a || h < b) : (h >= a && h < b);
+}
 function alerts(){
   if (cfg.lat == null) return;
-  const watched = st.near.filter(typeOn);
+  const ok = t => typeOn(t) && !(nightNow() && t.d > cfg.nightKm);   // night mode: only close targets wake you
+  const watched = st.near.filter(ok);
   const fresh = watched.filter(t => !st.alerted.has(t.id));
   watched.forEach(t => st.alerted.add(t.id));
   if (fresh.length && cfg.enterAlert) {
@@ -328,7 +379,7 @@ function alerts(){
     notify('Загроза поруч', fresh.map(t => `${tname(t)} — ${t.d.toFixed(0)} км`).join('\n'));
   }
   if (cfg.approach) for (const t of st.all) {
-    if (!typeOn(t)) continue;
+    if (!ok(t)) continue;
     const prev = st.lastD[t.id];
     if (t.d <= cfg.approachKm && prev != null && t.d < prev - 0.3 && Date.now()/1000 - (st.said[t.id]||0) > cfg.approachRepeat) {
       st.said[t.id] = Date.now()/1000;
@@ -341,7 +392,7 @@ function alerts(){
   // 5 km: target next to you, 10 km: special attention
   let zTop = 0, zFire = null;
   if (cfg.zoneOn) for (const t of st.all) {
-    if (!typeOn(t)) continue;
+    if (!ok(t)) continue;
     const lvl = t.d <= cfg.nearKm ? 2 : t.d <= cfg.attentionKm ? 1 : 0, prev = st.zl[t.id] || 0;
     st.zl[t.id] = lvl; zTop = Math.max(zTop, lvl);
     if (lvl && (lvl > prev || Date.now()/1000 - (st.zs[t.id]||0) > cfg.zoneRepeat)) {
@@ -352,7 +403,7 @@ function alerts(){
   if (zFire) { const [t, lvl] = zFire;
       beep(lvl === 2 ? 5 : 3, lvl === 2 ? 1600 : 1200); vib(lvl === 2 ? [800,200,800,200,800] : [400,200,400]);
       say(lvl === 2 ? `Ціль поруч! ${tname(t)}. ${Math.round(t.d)} кілометри. Укриття!` : `Особлива увага. ${tname(t)}. ${Math.round(t.d)} кілометрів.`);
-      banner(`${lvl === 2 ? '🔴 ЦІЛЬ ПОРУЧ — УКРИТТЯ!' : '🟠 ОСОБЛИВА УВАГА'}\n${tname(t)} — ${t.d.toFixed(1)} км${t.eta != null ? ' · підліт ' + fmtEta(t) : ''}`, lvl === 2 ? '#c00000' : '#c06a00');
+      banner(`${lvl === 2 ? '🔴 ЦІЛЬ ПОРУЧ — УКРИТТЯ!' : '🟠 ОСОБЛИВА УВАГА'}\n${tname(t)} — ${t.d.toFixed(1)} км${t.eta != null ? ' · підліт ' + fmtEta(t) : ''}${shelterLine()}`, lvl === 2 ? '#c00000' : '#c06a00');
       notify(lvl === 2 ? 'ЦІЛЬ ПОРУЧ' : 'Особлива увага', `${tname(t)} — ${t.d.toFixed(1)} км`);
   }
   st.zone = zTop;
@@ -453,6 +504,9 @@ function drawRadar(){
     if (ak !== alertKey) { alertKey = ak; alertImg = buildAlertImg(Math.round(R*2), rng); }
     if (alertImg) { ctx.save(); ctx.translate(C[0], C[1]); ctx.rotate(-rot()*D2R); ctx.drawImage(alertImg, -R, -R, R*2, R*2); ctx.restore(); } }
   if (cfg.names && (cfg.privacy || cfg.bg === 'classic')) drawPlaceNames(ctx, C, R, rng);
+  for (const sh of cfg.shelters) {   // my shelters
+    const d = dist(cfg.lat, cfg.lon, sh.lat, sh.lon), a = (brg(cfg.lat, cfg.lon, sh.lat, sh.lon) - rot())*D2R, r = Math.min(d*R/rng, R-8);
+    ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🛡', C[0] + Math.sin(a)*r, C[1] - Math.cos(a)*r + 5); }
   ctx.lineWidth = 1; ctx.strokeStyle = '#1f7a3a'; ctx.fillStyle = '#3fbf6a'; ctx.font = '10px monospace'; ctx.textAlign = 'left';
   const rl = rings(rng), every = Math.floor(rl.length/12) + 1;
   rl.forEach((km,i) => { const r = km*sc; if (r < 6) return; ctx.lineWidth = (km===10||km===30||km%50===0) ? 2 : 1;
@@ -598,11 +652,43 @@ function drawPlaceLayer(){
     L.marker([p[1],p[2]], {interactive:false, icon: L.divIcon({className:'', iconSize:[0,0],
       html:`<div style="transform:translate(-50%,-100%);white-space:nowrap;font:11px sans-serif;color:#dfeee4;text-shadow:0 0 3px #000,0 0 3px #000">${esc(p[0])}</div><div style="position:absolute;left:-2px;top:-2px;width:4px;height:4px;border-radius:2px;background:#cfe8d6"></div>`})}).addTo(placeLayer);
 }
+// ---------- statistics for the last 24 h (from the routes stored on this device) ----------
+function statsHtml(){
+  if (cfg.lat == null) return '';
+  const cut = Date.now() - 24*3600e3, byType = {}, hours = new Array(24).fill(0), dirs = {};
+  let n = 0;
+  for (const id in TRACKS) {
+    const tr = TRACKS[id], pts = tr.pts.filter(p => p[0] >= cut); if (!pts.length) continue;
+    let best = null; for (const p of pts) { const d = dist(cfg.lat, cfg.lon, p[1], p[2]); if (!best || d < best[0]) best = [d, p]; }
+    if (best[0] > cfg.radius) continue;
+    n++; const nm = tr.name || 'Ціль'; byType[nm] = (byType[nm] || 0) + 1;
+    hours[new Date(best[1][0]).getHours()]++;
+    const dn = dirName(brg(cfg.lat, cfg.lon, pts[0][1], pts[0][2])); dirs[dn] = (dirs[dn] || 0) + 1;
+  }
+  if (!n) return `<div class="card"><h3>📊 За добу</h3><div class="note">Біля вас (${cfg.radius} км) цілей не зафіксовано. Статистика збирається, поки програма відкрита.</div></div>`;
+  const mx = Math.max(...hours), top = Object.entries(dirs).sort((a,b) => b[1]-a[1])[0];
+  const bars = hours.map((v,h) => `<div title="${h}:00 — ${v}" style="flex:1;align-self:flex-end;height:${mx ? Math.max(2, v/mx*40) : 2}px;background:${v ? '#d62828' : '#1f3a28'}"></div>`).join('');
+  return `<div class="card"><h3>📊 За добу біля вас (${cfg.radius} км): ${n}</h3>
+    <div>${Object.entries(byType).map(([k,v]) => `${String(k).replace(/[<>&]/g,"")}: <b>${v}</b>`).join(' · ')}</div>
+    <div>Найчастіше заходили з напрямку: <b>${top[0]}</b></div>
+    <div style="display:flex;gap:1px;height:42px;margin-top:6px">${bars}</div>
+    <div style="display:flex;justify-content:space-between;font-size:11px;opacity:.7"><span>0</span><span>6</span><span>12</span><span>18</span><span>23</span></div></div>`;
+}
+// ---------- replay: play the routes of the alert / day quickly on the map ----------
+let replay = null;
+function startReplay(){
+  const from = cfg.tracks === 'off' ? Date.now() - 24*3600e3 : tracksFrom(), to = Date.now();
+  if (cfg.tracks === 'off') { cfg.tracks = 'day'; save(); }
+  replay = {from, to, t: from}; const step = (to - from) / 300;   // ~20 s
+  const tick = () => { if (!replay) return; replay.t += step; drawMap();
+    if (replay.t >= to) { replay = null; drawMap(); return; } setTimeout(tick, 66); };
+  tick();
+}
 function drawTracks(){
   const from = tracksFrom(); if (from === Infinity) return;
   const hm = ms => new Date(ms).toLocaleTimeString('uk-UA', {hour:'2-digit', minute:'2-digit'});
   for (const id in TRACKS) {
-    const tr = TRACKS[id], pts = tr.pts.filter(p => p[0] >= from); if (pts.length < 2) continue;
+    const tr = TRACKS[id], pts = tr.pts.filter(p => p[0] >= from && (!replay || p[0] <= replay.t)); if (pts.length < 2) continue;
     const col = tr.jet ? TYPE_COLORS.jet : (TYPE_COLORS[tr.type] || '#fff'), line = col === '#000000' ? '#e8e8e8' : col;
     if (cfg.trackStyle === 'fade') {      // older parts fade out
       for (let i = 1; i < pts.length; i++) L.polyline([[pts[i-1][1],pts[i-1][2]],[pts[i][1],pts[i][2]]],
@@ -619,7 +705,9 @@ function drawTracks(){
 }
 function trkBar(){
   const B = $('trkBar'); if (!B) return;
-  B.innerHTML = [['off','Без маршрутів'],['alert','За тривогу'],['day','За добу']].map(([k,l]) => `<button data-tk="${k}" class="${cfg.tracks === k ? 'on' : ''}">${l}</button>`).join('');
+  B.innerHTML = [['off','Без маршрутів'],['alert','За тривогу'],['day','За добу']].map(([k,l]) => `<button data-tk="${k}" class="${cfg.tracks === k ? 'on' : ''}">${l}</button>`).join('')
+    + (replay ? `<button class="on" id="rpStop">⏹ ${new Date(replay.t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})}</button>` : '<button id="rpGo">▶ Повтор</button>');
+  if ($('rpGo')) $('rpGo').onclick = startReplay; if ($('rpStop')) $('rpStop').onclick = () => { replay = null; drawMap(); };
   B.querySelectorAll('[data-tk]').forEach(b => b.onclick = () => { cfg.tracks = b.dataset.tk; save(); trkBar(); drawMap(); });
 }
 function drawMap(){
@@ -659,7 +747,7 @@ function renderAll(){
     const t = inr.slice().sort((a,b) => (zlv(b) - zlv(a)) || ((a.eta ?? 1e9) - (b.eta ?? 1e9)) || a.d - b.d)[0];
     const zl = !cfg.zoneOn ? 0 : t.d <= cfg.nearKm ? 2 : t.d <= cfg.attentionKm ? 1 : 0;
     p.className = t.d <= cfg.radius ? 'danger' : ''; p.style.background = zl === 2 ? '#c00000' : zl === 1 ? '#c06a00' : '';
-    p.innerHTML = `${['⚠ НАЙБЛИЖЧА','🟠 ОСОБЛИВА УВАГА','🔴 ЦІЛЬ ПОРУЧ'][zl]}: ${tname(t)}<br>${t.d.toFixed(0)} км · ${fmtSpeed(t)}<br>` + (t.eta != null ? `ПІДЛІТ ${fmtEta(t)} (о ${clock(t.eta)})` : fmtEta(t)); }
+    p.innerHTML = `${['⚠ НАЙБЛИЖЧА','🟠 ОСОБЛИВА УВАГА','🔴 ЦІЛЬ ПОРУЧ'][zl]}: ${tname(t)}<br>${t.d.toFixed(0)} км · ${fmtSpeed(t)}<br>` + (t.eta != null ? `ПІДЛІТ ${fmtEta(t)} (о ${clock(t.eta)})` : fmtEta(t)) + (zl ? shelterLine().replace('\n','<br>') : ''); }
   const nb = x => x.replace(/ /g, '&nbsp;');
   $('table').innerHTML = inr.length ? `<div class="hd">${nb('  ' + 'Тип'.padEnd(10) + 'Відст.'.padStart(8) + 'Швидк.'.padStart(11) + 'Підліт'.padStart(12))}</div>` + inr.slice(0,12).map(t =>
     `<div>${nb(`${t.d <= cfg.radius ? '⚠' : '·'} ${(t.title||'').slice(0,10).padEnd(10)} ${(t.d.toFixed(0)+' км').padStart(7)} ${fmtSpeed(t).padStart(10)} ${fmtEta(t).padStart(12)}`)}</div>`).join('') : '';
@@ -668,7 +756,7 @@ function renderAll(){
       `<div class="card" style="${m.national ? 'border-color:#d62828;background:#2a0d0d' : m.local ? 'border-color:#ffd60a' : ''}"><small>${new Date(m.time).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})} · ${m.icon} ${m.label}</small><div>${m.text.replace(/[<>&]/g, c => ({"<":"&lt;",">":"&gt;","&":"&amp;"})[c])}</div></div>`).join('')
       : '<div class="note">Повідомлення Повітряних сил завантажуються…</div>')
     : '<div class="note">Повідомлення Повітряних сил (пуски, балістика, крилаті ракети) доступні в Android-програмі та програмі для ПК.</div>';
-  $('listView').innerHTML = tgHtml + (st.all.length ? st.all.slice(0,80).map(t => `<div class="card ${t.d <= cfg.radius ? 'near' : ''}" data-id="${t.id}">
+  $('listView').innerHTML = statsHtml() + tgHtml + (st.all.length ? st.all.slice(0,80).map(t => `<div class="card ${t.d <= cfg.radius ? 'near' : ''}" data-id="${t.id}">
       <h3 style="color:${tcolTxt(t)}">${tname(t)} — ${isFinite(t.d) ? t.d.toFixed(0) + ' км' : ''}</h3>
       <div>${fmtSpeed(t)} · ${fmtEta(t)}${t.heading != null ? ' · курс ' + Math.round(t.heading) + '°' : ''}</div>
       <small>${[t.locality, t.region].filter(Boolean).join(', ')}</small></div>`).join('')
@@ -729,6 +817,13 @@ function settingsUI(){
   ${num('attentionKm','🟠 «Особлива увага», км',1,100)}
   ${num('zoneRepeat','Повтор для тієї ж цілі, сек',10,600,10)}
   ${num('autoKm','Відкривати радар, якщо ціль ближче, км',1,300)}
+  <h3>Нічний режим</h3>
+  ${chk('nightOn','Вночі попереджати лише про близькі цілі')}
+  ${num('nightFrom','Ніч з (година)',0,23)}
+  ${num('nightTo','Ніч до (година)',0,23)}
+  ${num('nightKm','Вночі попереджати ближче, км',1,100)}
+  ${chk('allClear','Сповіщати про відбій тривоги')}
+  ${chk('big','Великий шрифт і кнопки')}
   <div class="row"><button class="btn alt" id="testBtn">▶ Перевірити звук</button>${NATIVE ? '' : '<button class="btn alt" id="notifBtn">🔔 Дозволити сповіщення</button>'}</div>
   <h2>Повітряні сили (Telegram)</h2>
   ${chk('tgOn','Читати канал Повітряних сил')}
@@ -810,5 +905,6 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
 save(); quickToggles(); watchGps(); poll(); schedule(); pollAlerts(); setInterval(pollAlerts, 30000); requestAnimationFrame(tick); if (cfg.compass) startCompass();
 if (cfg.lat == null && NATIVE) show('setView');
 </script>
+<script>setInterval(()=>document.body.classList.toggle('big',!!cfg.big),500)</script>
 </body>
 </html>
