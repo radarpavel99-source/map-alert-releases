@@ -807,8 +807,8 @@ function renderAll(){
     `<div>${nb(`${t.d <= cfg.radius ? '⚠' : '·'} ${(t.title||'').slice(0,10).padEnd(10)} ${(t.d.toFixed(0)+' км').padStart(7)} ${fmtSpeed(t).padStart(10)} ${fmtEta(t).padStart(12)}`)}</div>`).join('') : '';
   let tg = []; try { tg = NATIVE && NATIVE.tgFeed ? JSON.parse(NATIVE.tgFeed()) : []; } catch(e) {}
   const tgHtml = !cfg.tgOn ? '' : NATIVE ? (tg.length ? '<div class="note" style="color:#7CFC9A;font-weight:700">ПОВІТРЯНІ СИЛИ (t.me/kpszsu)</div>' + tg.filter(m => cfg.tgKinds[m.kind]).slice(0,15).map(m =>
-      `<div class="card" style="${m.national ? 'border-color:#d62828;background:#2a0d0d' : m.local ? 'border-color:#ffd60a' : ''}"><small>${new Date(m.time).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})} · ${m.icon} ${m.label}</small><div>${m.text.replace(/[<>&]/g, c => ({"<":"&lt;",">":"&gt;","&":"&amp;"})[c])}</div></div>`).join('')
-      : '<div class="note">Повідомлення Повітряних сил завантажуються…</div>')
+      `<div class="card" style="${m.national ? 'border-color:#d62828;background:#2a0d0d' : m.local ? 'border-color:#ffd60a' : ''}"><small>${new Date(m.time).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})} · ${m.icon} ${m.label}${m.src ? ' · ' + m.src : ''}</small><div>${m.text.replace(/[<>&]/g, c => ({"<":"&lt;",">":"&gt;","&":"&amp;"})[c])}</div></div>`).join('')
+      : '<div class="note">Повідомлення каналів моніторингу завантажуються…</div>')
     : '<div class="note">Повідомлення Повітряних сил (пуски, балістика, крилаті ракети) доступні в Android-програмі та програмі для ПК.</div>';
   $('listView').innerHTML = statsHtml() + tgHtml + (st.all.length ? st.all.slice(0,80).map(t => `<div class="card ${t.d <= cfg.radius ? 'near' : ''}" data-id="${t.id}">
       <h3 style="color:${tcolTxt(t)}">${tname(t)} — ${isFinite(t.d) ? t.d.toFixed(0) + ' км' : ''}</h3>
@@ -887,8 +887,10 @@ function settingsUI(){
   ${chk('voiceAttn','Голос для «Особлива увага»')}
   ${num('volAttn','Гучність «Особлива увага», %',10,100,10)}
   <div class="row"><button class="btn alt" id="testBtn">▶ Перевірити звук</button>${NATIVE ? '' : '<button class="btn alt" id="notifBtn">🔔 Дозволити сповіщення</button>'}</div>
-  <h2>Повітряні сили (Telegram)</h2>
-  ${chk('tgOn','Читати канал Повітряних сил')}
+  <h2>Telegram-моніторинг</h2>
+  ${chk('tgOn','Читати Telegram-канали моніторингу')}
+  ${[['kpszsu','Повітряні сили'],['kudy_letyt','Ринда моніторить'],['raketa_trevoga','Чому тривога']].map(([k,l]) =>
+    `<div class="row"><span>📡 ${l}</span><input type="checkbox" data-s="${k}" ${(cfg.tgSrc||{})[k] !== false ? 'checked' : ''}></div>`).join('')}
   ${chk('tgVoice','Озвучувати повідомлення')}
   <div class="note">Показувати й попереджати про:</div>
   ${[['ballistic','☄ Балістика'],['cruise','🚀 Крилаті ракети'],['launch','🚀 Пуски ракет'],['mig','✈ МіГ-31К / Кинджал'],['explosion','💥 Вибухи (регіон.)'],['kab','💣 КАБи (регіон.)'],['jet','🏍 Реактивні БпЛА (регіон.)'],['uav','🛩 БпЛА (регіон.)'],['info','ℹ Інші повідомлення']]
@@ -905,6 +907,7 @@ function settingsUI(){
   S.querySelectorAll('[data-k]').forEach(el => el.onchange = () => {
     const k = el.dataset.k; cfg[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? +el.value : el.value;
     save(); quickToggles(); if (k === 'compass' && cfg.compass) startCompass(); if (k === 'poll') schedule(); if (k === 'mapStyle' || k === 'privacy') setTiles(); if (k === 'gps') watchGps(); st.alerted.clear(); poll(); });
+  S.querySelectorAll('[data-s]').forEach(el => el.onchange = () => { cfg.tgSrc = {...(cfg.tgSrc||{}), [el.dataset.s]: el.checked}; save(); });
   S.querySelectorAll('[data-g]').forEach(el => el.onchange = () => { cfg.tgKinds[el.dataset.g] = el.checked; save(); });
   S.querySelectorAll('[data-t]').forEach(el => el.onchange = () => { cfg.types[el.dataset.t] = el.checked; save(); });
   $('findBtn').onclick = async () => {
