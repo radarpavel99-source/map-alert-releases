@@ -42,6 +42,8 @@ nav button.on{color:#fff}
 .card.near{border-color:var(--red);background:#2a0d0d}
 .fr-st{display:inline-block;padding:2px 8px;border-radius:8px;font-size:12px;font-weight:700;margin-left:6px}
 .fr-add{display:flex;gap:6px;margin:8px 10px}.fr-add input{flex:1;min-width:0;padding:8px;border-radius:8px;border:1px solid #2a5;background:#0b2414;color:#dfe}
+#trkBar{position:absolute;top:8px;left:8px;right:8px;z-index:1000;display:flex;gap:6px;justify-content:center}
+#trkBar button{background:#0b2414e6;color:#cfe;border:1px solid #2a5;border-radius:16px;padding:6px 10px;font-size:12px}#trkBar button.on{background:#1f7a3a;color:#fff}
 .card h3{margin:0 0 4px;font-size:15px}
 .card small{color:#9bb}
 .set h2{font-size:14px;color:var(--g);margin:18px 12px 6px;text-transform:uppercase;letter-spacing:.5px}
@@ -69,7 +71,7 @@ nav button.on{color:#fff}
       <canvas id="cv"></canvas>
       <div id="table"></div>
     </section>
-    <section class="view" id="mapView"><div id="map"></div></section>
+    <section class="view" id="mapView"><div id="map"></div><div id="trkBar"></div></section>
     <section class="view" id="listView"></section>
     <section class="view" id="friendsView"></section>
     <section class="view set" id="setView"></section>
@@ -104,7 +106,7 @@ const TYPICAL_KMH = {jet:500, uav:170, fpv:90, missile:800, cruise:800, ballisti
 const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   radarRange:2, rings:'5,10,15,20,25,30', ringStep:10, sweep:'dashed', labels:true, bg:'dark', names:true, courseKm:30,
   mapStyle:'dark', mapRange:3,
-  compass:true, degGrid:true, friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:false,uav:false,info:false}, nearKm:5, attentionKm:10, zoneRepeat:30, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
+  compass:true, degGrid:true, tracks:'alert', trackStyle:'fade', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:false,uav:false,info:false}, nearKm:5, attentionKm:10, zoneRepeat:30, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem('cfg') || '{}'));
 cfg.types = Object.assign({}, DEF.types, cfg.types || {});
@@ -151,7 +153,9 @@ Promise.all(['lib/app-raions.geojson','lib/app-oblasts.geojson'].map(u => fetch(
 async function pollAlerts(){
   try { const a = await fetch(ALERTS, {cache:'no-store'}).then(r => r.json()); const m = {};
     (a.oblasts || []).forEach(x => m['o:' + x.key] = x.level); (a.raions || []).forEach(x => m['r:' + x.key] = x.level);
-    const v = JSON.stringify(m); if (v !== AREAS.ver) { AREAS.alerts = m; AREAS.ver = v; drawAlertsLayer(); } } catch(e) {}
+    const v = JSON.stringify(m); if (v !== AREAS.ver) { AREAS.alerts = m; AREAS.ver = v; drawAlertsLayer(); }
+    if (cfg.lat != null && AREAS.raions) { const on = !!areaAt(cfg.lat, cfg.lon).level;   // remember when the alert at my place began
+      if (on && !cfg.alertOn) { cfg.alertStart = Date.now(); } cfg.alertOn = on; save(); } } catch(e) {}
 }
 const alertColor = lvl => lvl === 'red' ? [214,40,40] : lvl === 'yellow' ? [255,159,28] : null;
 function areaLevel(f, kind){ return AREAS.alerts[(kind === 'o' ? 'o:' : 'r:') + f.properties.key]; }
@@ -200,7 +204,7 @@ async function poll(){
     }
     st.all = list;
     st.near = list.filter(t => t.d <= cfg.radius);
-    alerts(); friendsCheck(list);
+    alerts(); friendsCheck(list); recordTracks(list);
   } catch (e) { st.error = e.message; }
   renderAll();
 }
@@ -263,6 +267,25 @@ function withRaion(res){   // same-name villages: add the district and sort by o
 const placeName = r => `${r.n} (${r.r ? r.r + ', ' : ''}${r.o})`;
 const esc = x => String(x).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 function dirName(b){ return ['Пн','ПнСх','Сх','ПдСх','Пд','ПдЗх','Зх','ПнЗх'][Math.round(b/45) % 8]; }
+// ---------- routes: every target's path over the alert / the day (kept on this device, 24 h) ----------
+let TRACKS = {}; try { TRACKS = JSON.parse(localStorage.getItem('tracks') || '{}'); } catch(e) {}
+let tracksSaved = 0;
+function recordTracks(list){
+  const now = Date.now(), cut = now - 24*3600e3;
+  for (const t of list) {
+    const tr = TRACKS[t.id] = TRACKS[t.id] || {type: t.type, jet: isJet(t), name: tname(t), pts: []};
+    const last = tr.pts[tr.pts.length-1];
+    if (!last || (dist(last[1], last[2], t.lat, t.lon) > 0.3 && now - last[0] > 20e3) || now - last[0] > 300e3)
+      tr.pts.push([now, +t.lat.toFixed(4), +t.lon.toFixed(4)]);
+  }
+  for (const id in TRACKS) { const tr = TRACKS[id]; tr.pts = tr.pts.filter(p => p[0] >= cut); if (!tr.pts.length) delete TRACKS[id]; }
+  if (now - tracksSaved > 60e3) { tracksSaved = now; try { localStorage.setItem('tracks', JSON.stringify(TRACKS)); } catch(e) {} }
+}
+function tracksFrom(){   // start time for the chosen period
+  if (cfg.tracks === 'day') return Date.now() - 24*3600e3;
+  if (cfg.tracks === 'alert') return cfg.alertStart || Date.now() - 6*3600e3;
+  return Infinity;
+}
 let timer = null;
 function schedule(){ clearInterval(timer); timer = setInterval(poll, Math.max(5, +cfg.poll) * 1000); }
 
@@ -525,7 +548,32 @@ function setTiles(){ if (!map) return; if (tileLayer) map.removeLayer(tileLayer)
   tileLayer = L.tileLayer(MAP_TILES[cfg.mapStyle] || MAP_TILES.dark, {maxZoom:18}).addTo(map); tileLayer.bringToBack();
   const lab = MAP_LABELS[cfg.mapStyle] || (cfg.mapStyle in MAP_TILES ? null : MAP_LABELS.dark);
   if (lab) labelLayer = L.tileLayer(lab, {maxZoom:18, pane:'overlayPane'}).addTo(map); }
+function drawTracks(){
+  const from = tracksFrom(); if (from === Infinity) return;
+  const hm = ms => new Date(ms).toLocaleTimeString('uk-UA', {hour:'2-digit', minute:'2-digit'});
+  for (const id in TRACKS) {
+    const tr = TRACKS[id], pts = tr.pts.filter(p => p[0] >= from); if (pts.length < 2) continue;
+    const col = tr.jet ? TYPE_COLORS.jet : (TYPE_COLORS[tr.type] || '#fff'), line = col === '#000000' ? '#e8e8e8' : col;
+    if (cfg.trackStyle === 'fade') {      // older parts fade out
+      for (let i = 1; i < pts.length; i++) L.polyline([[pts[i-1][1],pts[i-1][2]],[pts[i][1],pts[i][2]]],
+        {color:line, weight:3, opacity:.15 + .8 * i / pts.length, interactive:false}).addTo(mapLayer);
+    } else {
+      L.polyline(pts.map(p => [p[1],p[2]]), {color:line, weight:cfg.trackStyle === 'dots' ? 1.5 : 2.5, opacity:.85, interactive:false}).addTo(mapLayer);
+      if (cfg.trackStyle === 'dots') pts.forEach(p => L.circleMarker([p[1],p[2]], {radius:2.5, color:line, weight:1, fillOpacity:1, interactive:false}).addTo(mapLayer));
+    }
+    L.circleMarker([pts[0][1],pts[0][2]], {radius:4, color:'#fff', weight:1.5, fillColor:line, fillOpacity:1}).addTo(mapLayer)
+      .bindTooltip(`${tr.name} · з ${hm(pts[0][0])}`, cfg.trackStyle === 'times' ? {permanent:true, direction:'left', className:'tlbl'} : {});
+    if (cfg.trackStyle === 'times') { const e = pts[pts.length-1];
+      L.circleMarker([e[1],e[2]], {radius:3, color:line, fillOpacity:1, interactive:false}).addTo(mapLayer).bindTooltip(hm(e[0]), {permanent:true, direction:'right', className:'tlbl'}); }
+  }
+}
+function trkBar(){
+  const B = $('trkBar'); if (!B) return;
+  B.innerHTML = [['off','Без маршрутів'],['alert','За тривогу'],['day','За добу']].map(([k,l]) => `<button data-tk="${k}" class="${cfg.tracks === k ? 'on' : ''}">${l}</button>`).join('');
+  B.querySelectorAll('[data-tk]').forEach(b => b.onclick = () => { cfg.tracks = b.dataset.tk; save(); trkBar(); drawMap(); });
+}
 function drawMap(){
+  trkBar();
   if (!map) return;
   mapLayer.clearLayers(); meLayer.clearLayers();
   cfg.friends.forEach(f => L.marker([f.lat,f.lon], {icon: L.divIcon({className:'', html:'<div style="font-size:22px;line-height:22px">👤</div>', iconSize:[22,22], iconAnchor:[11,11]})}).addTo(meLayer).bindTooltip(f.name, {permanent:true, direction:'top', className:'tlbl'}));
@@ -533,6 +581,7 @@ function drawMap(){
   L.circleMarker([cfg.lat,cfg.lon], {radius:6, color:'#fff', fillColor:'#1e88e5', fillOpacity:1}).addTo(meLayer);
   L.circle([cfg.lat,cfg.lon], {radius:cfg.radius*1000, color:'#d62828', fill:false, dashArray:'6'}).addTo(meLayer);
   L.circle([cfg.lat,cfg.lon], {radius:cfg.approachKm*1000, color:'#ff9f1c', fill:false, dashArray:'2 6', weight:1}).addTo(meLayer);
+  drawTracks();
   for (const t of st.all) {
     if (t.d > cfg.radius * cfg.mapRange) continue;
     const col = tcol(t);
@@ -603,6 +652,7 @@ function settingsUI(){
   ${chk('names','Назви населених пунктів')}
   ${chk('alertAreas','Райони з тривогою (червоні / жовті)')}
   ${chk('labels','Підписи цілей (відстань, швидкість, підліт)')}
+  ${sel('trackStyle','Вигляд маршрутів цілей',{fade:'Хвіст, що згасає',line:'Суцільна лінія',dots:'Лінія з точками',times:'Лінія з часом початку й кінця'})}
   ${chk('degGrid','Градусна сітка (0–360°)')}
   ${chk('compass','Радар за компасом (верх = куди дивиться телефон)')}
   <h3>Друзі</h3>
