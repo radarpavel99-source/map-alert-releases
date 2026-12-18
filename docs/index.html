@@ -63,6 +63,7 @@ nav button.on{color:#fff}
 .note{font-size:12px;color:#8a9;padding:10px 12px}
 body.light{--bg:#eef3ef;background:#eef3ef;color:#111}body.light .card{background:#fff!important;color:#111}body.light nav{background:#dfe8e2}body.light nav button{color:#234}
 body.contrast{--bg:#000;background:#000;color:#fff}body.contrast .card{background:#000!important;border:2px solid #ff0!important;color:#fff}body.contrast nav button{color:#ff0}body.contrast .note{color:#fff!important;opacity:1}
+.olbl{font:600 11px sans-serif;color:#fff;text-align:center;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap;line-height:1.25}
 body.big{font-size:19px}body.big nav,body.big nav button{font-size:13px!important;padding:4px!important}body.big button,body.big .btn{font-size:18px;padding:12px 16px}body.big input[type=checkbox]{transform:scale(1.4)}
 </style>
 </head>
@@ -111,7 +112,7 @@ const TYPICAL_KMH = {jet:500, uav:170, fpv:90, missile:800, cruise:800, ballisti
 const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   radarRange:2, rings:'5,10,15,20,25,30', ringStep:10, sweep:'dashed', labels:true, bg:'dark', names:true, courseKm:30,
   mapStyle:'dark', mapRange:3,
-  privacy:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:false,uav:false,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
+  privacy:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:false,uav:false,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem('cfg') || '{}'));
 cfg.types = Object.assign({}, DEF.types, cfg.types || {});
@@ -161,6 +162,7 @@ Promise.all(['lib/app-raions.geojson','lib/app-oblasts.geojson'].map(u => fetch(
 async function pollAlerts(){
   try { const a = await fetch(ALERTS, {cache:'no-store'}).then(r => r.json()); const m = {};
     (a.oblasts || []).forEach(x => m['o:' + x.key] = x.level); (a.raions || []).forEach(x => m['r:' + x.key] = x.level);
+    AREAS.list = [...(a.oblasts || []).map(x => ({...x, kind:'o'})), ...(a.raions || []).map(x => ({...x, kind:'r'}))];
     const v = JSON.stringify(m); if (v !== AREAS.ver) { AREAS.alerts = m; AREAS.ver = v; drawAlertsLayer(); }
     if (cfg.lat != null && AREAS.raions) { const on = !!areaAt(cfg.lat, cfg.lon).level;   // remember when the alert at my place began
       const me = areaAt(cfg.lat, cfg.lon); cfg.myRaion = me.rkey || ''; cfg.myOblast = me.okey || '';   // the background service checks these keys
@@ -200,8 +202,29 @@ function drawAlertsLayer(){
     return {color: kind === 'o' ? '#cfd8d3' : '#8fa39a', weight: kind === 'o' ? 1.2 : .5, opacity: kind === 'o' ? .6 : .3,
       fillColor: col ? `rgb(${col})` : '#000', fillOpacity: col ? (kind === 'o' ? .18 : .25) : 0};
   }}).addTo(alertLayer);
+  if (cfg.alertTimes && AREAS.oblasts && AREAS.list) {   // how long the alert lasts, per oblast (shortest – longest)
+    const by = {};
+    for (const x of AREAS.list) { const ob = (x.oblast || '').toLowerCase().replace(' область','').trim(), t = Date.parse(x.since); if (!ob || !t) continue;
+      (by[ob] = by[ob] || []).push(t); }
+    for (const f of AREAS.oblasts.features) {
+      const k = (f.properties.key || '').toLowerCase(), ts = by[k] || by[(f.properties.region || '').toLowerCase().replace(' область','')]; if (!ts) continue;
+      const c = ringCenter(f.geometry); if (!c) continue;
+      const a = fmtDur(Date.now() - Math.max(...ts)), b = fmtDur(Date.now() - Math.min(...ts));
+      L.marker(c, {interactive:false, icon: L.divIcon({className:'', iconSize:[150,34], iconAnchor:[75,17],
+        html:`<div class="olbl">${esc((f.properties.region || f.properties.key).replace(' область',''))}<br><b>${a === b ? a : a + ' – ' + b}</b></div>`})}).addTo(alertLayer);
+    }
+  }
   meLayer && meLayer.bringToFront && mapLayer.eachLayer(l => l.bringToFront && l.bringToFront());
 }
+function fmtDur(ms){ const m = Math.max(1, Math.round(ms/60000)); if (m < 60) return m + ' хв'; const h = Math.floor(m/60);
+  if (h < 48) return h + ' год' + (m % 60 ? ' ' + (m % 60) + ' хв' : ''); return Math.floor(h/24) + ' д'; }
+function ringCenter(g){   // centre of the biggest ring's bounding box
+  let best = null, ba = 0;
+  for (const r of geoRings(g)) { let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for (const [x,y] of r) { x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y); }
+    const ar = (x1-x0)*(y1-y0); if (ar > ba) { ba = ar; best = [(y0+y1)/2, (x0+x1)/2]; } }
+  return best;
+}
+setInterval(() => { if (cfg.alertTimes && map) drawAlertsLayer(); }, 60000);
 
 async function poll(){
   try {
@@ -690,7 +713,8 @@ function findPlaces(text){
   for (let i = 1; i < w.length; i++) {
     if (!(TRIG.has(w[i-1]) || (i > 1 && TRIG.has(w[i-2]))) || TRIG.has(w[i]) || NOTPLACE.has(w[i])) continue;   // only "на X", "курсом на X", "повз X"…
     let hit = null;
-    for (const [cand, nx] of [[w[i] + ' ' + (w[i+1] || ''), w[i+2]], [w[i], w[i+1]]]) {
+    const alt = w[i].replace(/(ов|ев|єв)(а|у|ом|і)$/, (m0, a) => a === 'єв' ? 'їв' : 'ів');   // Канева -> Канів, Харкова -> Харків
+    for (const [cand, nx] of [[w[i] + ' ' + (w[i+1] || ''), w[i+2]], [w[i], w[i+1]], [alt, w[i+1]], [w[i].replace(/[еоы]([^аеєиіїоуюяьы])$/, 'і$1'), w[i+1]]]) {
       if (NOTPLACE.has(nx || '')) continue;
       for (let cut = 0; cut <= 2 && !hit; cut++) { const k = cand.slice(0, cand.length - cut); if (k.length >= 5 || (cut === 0 && k.length >= 4)) hit = idx.get(k); }
       if (hit) break;
@@ -707,7 +731,7 @@ function tgTargets(){
   let feed = []; try { feed = JSON.parse(NATIVE.tgFeed()); } catch(e) {}
   const seen = new Set();
   for (const m of feed) {
-    const age = (Date.now() - new Date(m.time)) / 60000; if (!(age < cfg.tgMapMin) || m.kind === 'info' || m.kind === 'explosion') continue;
+    const age = (Date.now() - new Date(m.time)) / 60000; if (!(age < cfg.tgMapMin) || m.kind === 'info' || (m.kind === 'explosion' && !cfg.tgBoom)) continue;
     for (const line of m.text.split(/(?<=[.!])\s+|\s(?=Реактивн|БпЛА|Шахед|Балістик|Ракет)/)) for (const p of findPlaces(line)) {
       const key = p[0] + m.kind; if (seen.has(key)) continue; seen.add(key);
       tgMarks.push({lat: p[1], lon: p[2], place: p[0], kind: m.kind, icon: m.icon, label: m.label, src: m.src || '', age, text: line.slice(0, 120),
@@ -860,7 +884,7 @@ function renderAll(){
   const nb = x => x.replace(/ /g, '&nbsp;');
   $('table').innerHTML = inr.length ? `<div class="hd">${nb('  ' + 'Тип'.padEnd(10) + 'Відст.'.padStart(8) + 'Швидк.'.padStart(11) + 'Підліт'.padStart(12))}</div>` + inr.slice(0,12).map(t =>
     `<div>${nb(`${t.d <= cfg.radius ? '⚠' : '·'} ${(t.title||'').slice(0,10).padEnd(10)} ${(t.d.toFixed(0)+' км').padStart(7)} ${fmtSpeed(t).padStart(10)} ${fmtEta(t).padStart(12)}`)}</div>`).join('') : '';
-  let tg = []; try { tg = NATIVE && NATIVE.tgFeed ? JSON.parse(NATIVE.tgFeed()) : []; } catch(e) {}
+  let tg = []; try { tg = NATIVE && NATIVE.tgFeed ? JSON.parse(NATIVE.tgFeed()).filter(m => m.on !== false) : []; } catch(e) {}
   const tgHtml = !cfg.tgOn ? '' : NATIVE ? (tg.length ? '<div class="note" style="color:#7CFC9A;font-weight:700">ПОВІТРЯНІ СИЛИ (t.me/kpszsu)</div>' + tg.filter(m => cfg.tgKinds[m.kind]).slice(0,15).map(m =>
       `<div class="card" style="${m.national ? 'border-color:#d62828;background:#2a0d0d' : m.local ? 'border-color:#ffd60a' : ''}"><small>${new Date(m.time).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})} · ${m.icon} ${m.label}${m.src ? ' · ' + m.src : ''}</small><div>${m.text.replace(/[<>&]/g, c => ({"<":"&lt;",">":"&gt;","&":"&amp;"})[c])}</div></div>`).join('')
       : '<div class="note">Повідомлення каналів моніторингу завантажуються…</div>')
@@ -944,6 +968,8 @@ function settingsUI(){
   <div class="row"><button class="btn alt" id="testBtn">▶ Перевірити звук</button>${NATIVE ? '' : '<button class="btn alt" id="notifBtn">🔔 Дозволити сповіщення</button>'}</div>
   <h2>Telegram-моніторинг</h2>
   ${chk('tgOn','Читати Telegram-канали моніторингу')}
+  ${chk('alertTimes','Тривалість тривоги на карті (по областях)')}
+  ${NATIVE ? chk('tgBoom','Вибухи з каналів на карті й радарі 💥') : ''}
   ${NATIVE ? chk('tgMap','Показувати цілі з каналів на карті й радарі (📡 приблизно)') + num('tgMapMin','… за останні, хв',5,60,5) : ''}
   ${[['kpszsu','Повітряні сили'],['kudy_letyt','Ринда моніторить'],['raketa_trevoga','Чому тривога'],['monitor_ukr','Monitor'],['eRadarrua','єРадар'],['vanek_nikolaev','Николаевский Ванек']].map(([k,l]) =>
     `<div class="row"><span>📡 ${l}</span><input type="checkbox" data-s="${k}" ${(cfg.tgSrc||{})[k] !== false ? 'checked' : ''}></div>`).join('')}
