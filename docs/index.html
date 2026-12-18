@@ -106,12 +106,13 @@ const TYPICAL_KMH = {jet:500, uav:170, fpv:90, missile:800, cruise:800, ballisti
 const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   radarRange:2, rings:'5,10,15,20,25,30', ringStep:10, sweep:'dashed', labels:true, bg:'dark', names:true, courseKm:30,
   mapStyle:'dark', mapRange:3,
-  compass:true, degGrid:true, tracks:'alert', trackStyle:'fade', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:false,uav:false,info:false}, nearKm:5, attentionKm:10, zoneRepeat:30, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
+  compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:false,uav:false,info:false}, nearKm:5, attentionKm:10, zoneRepeat:30, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem('cfg') || '{}'));
 cfg.types = Object.assign({}, DEF.types, cfg.types || {});
 if (!cfg.mapBgSet) { cfg.mapBgSet = true; if (cfg.bg === 'classic') { cfg.bg = 'dark'; cfg.names = true; } }  // one-time: map under the radar
 if (!cfg.compassSet) { cfg.compassSet = true; cfg.compass = true; }  // one-time: turn compass mode on
+if (!cfg.trackStyleSet) { cfg.trackStyleSet = true; cfg.trackStyle = 'times'; }  // one-time: routes with start/end time
 cfg.tgKinds = Object.assign({}, DEF.tgKinds, cfg.tgKinds || {});
 const st = {zl:{}, zs:{}, zone:0, all:[], near:[], updated:null, error:null, hist:{}, lastD:{}, alerted:new Set(), said:{}, sel:null, autoSeen:new Set()};
 
