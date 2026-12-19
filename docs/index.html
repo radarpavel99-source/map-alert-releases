@@ -81,6 +81,12 @@ body.monitor nav,body.monitor header,body.monitor #qt,body.monitor #table,body.m
 #mon .mn-clock{font-size:54px;font-weight:800;line-height:1}#mon .mn-clock small{display:block;font-size:16px;font-weight:400;opacity:.8}
 #mon .mn-me{margin:12px 0;font-weight:700}#mon .mn-list div{padding:3px 0;font-size:15px}#mon #monOff{margin-top:12px;background:#333;color:#fff;border:0;border-radius:10px;padding:8px 14px}
 @media (orientation:landscape){body.monitor #banner,body.monitor #zoneLive,body.monitor #ackBox{right:calc(min(34vw,360px) + 8px)}}
+#setTabs{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:6px;padding:8px 2px;background:var(--bg,#04140a);scrollbar-width:none}
+#setTabs button{flex:0 0 auto;border:1px solid #2a6b40;background:#0d2a17;color:#cfe;border-radius:18px;padding:8px 12px;font-size:14px}
+#setTabs button.on{background:#22c55e;color:#04140a;font-weight:700;border-color:#22c55e}
+#kid{position:fixed;inset:0;z-index:3900;display:none;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-size:44px;font-weight:900;text-align:center;line-height:1.15;user-select:none}
+#kid small{font-size:13px;font-weight:400;opacity:.7;margin-top:40px}
+#offl{position:fixed;left:0;right:0;top:0;z-index:3700;background:#6b21a8;color:#fff;font-weight:700;text-align:center;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;display:none}
 @media (orientation:portrait){#mon{top:auto;left:0;width:auto;height:38vh}body.monitor #zoneLive{bottom:calc(38vh + 8px)}}
 </style>
 </head>
@@ -130,7 +136,7 @@ const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   radarRange:2, rings:'5,10,15,20,25,30', ringStep:10, sweep:'dashed', labels:true, bg:'dark', names:true, courseKm:30,
   mapStyle:'dark', mapRange:3,
   privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
-  quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true,
+  quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place',
   redNight:false, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
   places:[], sounds:{ballistic:'siren',missile:'siren',uav:'beep',near:'siren',clear:'chime'}, vibTypes:true, batterySaver:true, batteryPct:15, shelterSince:0,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
@@ -162,6 +168,7 @@ const clock = min => new Date(Date.now() + min*60000).toLocaleTimeString('uk-UA'
 // ---------- data ----------
 function kinematics(t){
   const now = Date.now()/1000, h = st.hist[t.id] = st.hist[t.id] || [];
+  trailAdd(t);
   if (!h.length || h[h.length-1][1] !== t.lat || h[h.length-1][2] !== t.lon) h.push([now, t.lat, t.lon, t.d]);
   while (h.length && now - h[0][0] > 300) h.shift();
   t.speed = null; t.est = true; t.closing = null; t.eta = null;
@@ -436,7 +443,7 @@ function schedule(){ clearInterval(timer); st.saving = typeof batterySaving === 
 let audio = null;
 let curVol = 1;
 function beep(n=3, f=1000){
-  if (!cfg.sound) return;
+  if (!cfg.sound || schedQuiet()) return;
   if (NATIVE && NATIVE.beep && cfg.ignoreSilent) return NATIVE.beep(n);   // alarm stream: sounds in silent mode
   try { audio = audio || new (window.AudioContext || window.webkitAudioContext)();
     for (let i=0;i<n;i++){ const o=audio.createOscillator(), g=audio.createGain(); o.frequency.value=f; o.connect(g); g.connect(audio.destination);
@@ -444,6 +451,7 @@ function beep(n=3, f=1000){
 }
 function say(text){
   if (!cfg.sound || !cfg.voice) return;
+  if (schedQuiet() && !/^Ціль поруч/.test(text)) return;   // quiet schedule: only "target near" speaks
   if (cfg.shortPhrases) text = shortPhrase(text);
   if (NATIVE && NATIVE.serviceRunning && NATIVE.serviceRunning()) return; // the background service speaks itself
   if (NATIVE && NATIVE.speak) return NATIVE.speak(text);
@@ -697,6 +705,7 @@ function drawRadarCore(){
     ctx.globalAlpha = Math.max(.4, 1 - k.age / cfg.tgMapMin); ctx.strokeStyle = '#c77dff'; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.arc(x,y,8*sc+4,0,7); ctx.stroke(); ctx.setLineDash([]);
     ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(k.icon, x, y+5);
     ctx.fillStyle = '#d9b3ff'; ctx.font = '10px sans-serif'; ctx.fillText(`${k.place} · ${Math.round(k.age)} хв`, x, y+18); ctx.globalAlpha = 1; }
+  drawTrails(ctx, C, sc);
   // targets
   spots = [];
   for (const t of st.all) {
@@ -1279,6 +1288,7 @@ function showAck(t){
   let a = $('ackBox'); if (!a) { a = document.createElement('div'); a.id = 'ackBox'; document.body.appendChild(a); }
   a.innerHTML = `<div style="font-size:20px">🔴 ЦІЛЬ ПОРУЧ — ${t.d.toFixed(1)} км</div><div>${tname(t)} · ${arrowTxt(brg(cfg.lat, cfg.lon, t.lat, t.lon))}</div>
     <button class="btn" id="ackBtn" style="font-size:20px;padding:14px 22px;margin-top:10px;background:#1f6b3a">✅ Я в безпеці</button>
+    ${cfg.shelterHint && nearestShelter() ? `<div style="font-size:18px;margin-top:8px;background:#0006;border-radius:10px;padding:6px">🛡 ${esc(nearestShelter().s.name)} — ${fmtDist(nearestShelter().d)} ${arrowTxt(nearestShelter().b)}</div>` : ''}
     <div style="font-size:12px;opacity:.8;margin-top:6px">Сигнал повторюється кожні ${cfg.confirmSec} с, поки не натиснете</div>`;
   a.style.display = 'block'; $('ackBtn').onclick = () => { st.nearPend = null; a.style.display = 'none'; };
 }
@@ -1361,6 +1371,108 @@ function confirmCount(t){
 }
 const confirmTxt = t => { const s = confirmCount(t); return !s ? '' : s.size > 1 ? `✔ підтверджено ${s.size} джерелами` : '• одне джерело'; };
 
+// ---------- extras 3: parking-sensor beeps, trails, quiet schedule, kid mode, offline warning, night summary ----------
+function schedQuiet(){
+  if (!cfg.quietSched) return false;
+  const d = new Date(), dow = d.getDay(), wk = dow >= 1 && dow <= 5, h = d.getHours(), a = +cfg.quietFrom, b = +cfg.quietTo;
+  const dayOk = cfg.quietDays === 'work' ? wk : cfg.quietDays === 'weekend' ? !wk : true;
+  return dayOk && (a > b ? (h >= a || h < b) : (h >= a && h < b));
+}
+function watchedNearest(km){
+  if (cfg.lat == null) return null;
+  const ts = st.all.filter(t => typeOn(t) && t.d <= km);
+  return ts.length ? ts.reduce((a, b) => a.d < b.d ? a : b) : null;
+}
+function parkTick(){   // beeps faster the closer the target is
+  if (!cfg.parktronic || !cfg.sound || document.hidden || schedQuiet()) return;
+  const t = watchedNearest(+cfg.parkKm || 20); if (!t) return;
+  const period = 400 + Math.min(1, t.d / (+cfg.parkKm || 20)) * 4600, now = Date.now();
+  if (now - (st.parkLast || 0) < period) return; st.parkLast = now;
+  try { unlockAudio(); const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = t.d < 5 ? 1800 : 1300;
+    o.connect(g); g.connect(audio.destination); g.gain.value = .25 * curVol; o.start(); o.stop(audio.currentTime + .09); } catch(e){}
+}
+function trailAdd(t){
+  const tr = st.trail = st.trail || {}, a = tr[t.id] = tr[t.id] || [], now = Date.now();
+  const l = a[a.length - 1]; if (!l || l[1] !== t.lat || l[2] !== t.lon) a.push([now, t.lat, t.lon]);
+  while (a.length && now - a[0][0] > (+cfg.trailMin || 10) * 60000) a.shift();
+}
+function drawTrails(ctx, C, sc){
+  if (!cfg.trail || !st.trail) return;
+  const ids = new Set(st.all.map(t => t.id));
+  for (const id in st.trail) { if (!ids.has(id)) { delete st.trail[id]; continue; }
+    const a = st.trail[id]; if (a.length < 2) continue;
+    const t = st.all.find(x => x.id === id); ctx.save(); ctx.strokeStyle = tcol(t); ctx.lineWidth = 3; ctx.setLineDash([2, 3]);
+    a.forEach((p, i) => { const d = dist(cfg.lat, cfg.lon, p[1], p[2]), b = (brg(cfg.lat, cfg.lon, p[1], p[2]) - rot())*D2R;
+      const x = C[0] + Math.sin(b)*d*sc, y = C[1] - Math.cos(b)*d*sc;
+      ctx.globalAlpha = .3 + .7 * i / a.length; if (i) { ctx.lineTo(x, y); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(x, y); });
+    ctx.restore(); }
+}
+function kidDraw(){
+  let k = $('kid');
+  if (!cfg.kidMode) { if (k) k.style.display = 'none'; return; }
+  if (!k) { k = document.createElement('div'); k.id = 'kid'; document.body.appendChild(k);
+    let tm; k.onpointerdown = () => tm = setTimeout(() => { cfg.kidMode = false; save(); kidDraw(); }, 3000);
+    k.onpointerup = k.onpointerleave = () => clearTimeout(tm); }
+  const danger = !!watchedNearest(cfg.radius);
+  k.style.display = 'flex'; k.style.background = danger ? '#c00018' : '#15803d';
+  k.innerHTML = danger ? '<div style="font-size:120px">🏃</div><div>ЙДИ<br>В УКРИТТЯ!</div>' : '<div style="font-size:120px">😊</div><div>ТИХО</div>';
+  k.innerHTML += '<small>щоб вийти — тримайте палець 3 секунди</small>';
+}
+function offlineTick(){
+  let o = $('offl'); const age = st.updated ? (Date.now() - st.updated) / 60000 : null;
+  const bad = cfg.offlineWarn && age != null && age > 3;
+  if (!bad) { if (o) o.style.display = 'none'; return; }
+  if (!o) { o = document.createElement('div'); o.id = 'offl'; document.body.appendChild(o); }
+  o.style.display = 'block'; o.textContent = `📴 НЕМАЄ ЗВʼЯЗКУ — дані ${Math.round(age)} хв тому. Цілі можуть бути вже не там!`;
+}
+function nightSummary(force){
+  const d = new Date(), key = d.toISOString().slice(0,10);
+  if (!force && (!cfg.nightSummary || d.getHours() < 6 || d.getHours() >= 13 || localStorage.getItem('nsDay') === key)) return;
+  localStorage.setItem('nsDay', key);
+  let c = {}; try { c = JSON.parse(NATIVE && NATIVE.calData ? NATIVE.calData() : localStorage.getItem('cal') || '{}'); } catch(e) {}
+  const y = new Date(Date.now() - 86400000).toISOString().slice(0,10);
+  const n = (c[y] || []).slice(22).reduce((a, b) => a + b, 0) + (c[key] || []).slice(0, 7).reduce((a, b) => a + b, 0);
+  const night0 = new Date(d); night0.setHours(22 - 24, 0, 0, 0);
+  const log = JSON.parse(localStorage.getItem('shelterLog') || '[]').filter(x => x[1] > night0.getTime());
+  const shMin = Math.round(log.reduce((a, x) => a + (x[1] - Math.max(x[0], night0.getTime())), 0) / 60000);
+  const minD = st.nightMin != null ? st.nightMin : null;
+  if (!force && !n && !shMin) return;
+  sheet('☀️ Підсумок ночі', `<div class="card" style="font-size:18px;line-height:1.7">
+    🎯 Цілей біля вас (22:00–07:00): <b>${n}</b><br>
+    ${minD != null ? `📏 Найближча відстань: <b>${minD.toFixed(1)} км</b><br>` : ''}
+    🛡 В укритті: <b>${shMin ? Math.floor(shMin/60) + ' год ' + shMin%60 + ' хв' : 'не було'}</b></div>
+    <div class="note">Рахується лише на цьому пристрої. Детальніше — вкладка «Цілі» → календар.</div>`);
+}
+function nightMinTrack(){   // closest approach during the night, kept in memory
+  const h = new Date().getHours(); if (!(h >= 22 || h < 7)) return;
+  const t = watchedNearest(cfg.radius); if (t && (st.nightMin == null || t.d < st.nightMin)) { st.nightMin = t.d; localStorage.setItem('nightMin', JSON.stringify([Date.now(), t.d])); }
+}
+try { const nm = JSON.parse(localStorage.getItem('nightMin') || 'null'); if (nm && Date.now() - nm[0] < 16*3600000) st.nightMin = nm[1]; } catch(e) {}
+setInterval(() => { parkTick(); offlineTick(); kidDraw(); nightMinTrack(); }, 250);
+setTimeout(() => nightSummary(), 4000);
+
+// settings: one tab per group, so the long list is easy to use
+const SET_TABS = [['place','📍 Місце',['Місце','📍 Мої місця']], ['radar','📡 Радар',['Радар','Карта']], ['sig','🔔 Сигнали',['Звук і сповіщення']],
+  ['safe','🛡 Безпека',['Безпека','Ще']], ['look','🎨 Вигляд',['Вигляд']], ['tg','✈ Канали',['Telegram-моніторинг']], ['types','🎯 Цілі',['Цілі для попереджень']], ['sys','⚙ Система',['Android','Оновлення']]];
+function settingsTabs(S){
+  const kids = [...S.children], groups = {}; let cur = 'place';
+  const top = [];
+  for (const el of kids) {
+    if (el.tagName === 'H2') { const tx = el.textContent.trim(); cur = (SET_TABS.find(t => t[2].some(n => tx.startsWith(n))) || ['sys'])[0]; }
+    (groups[cur] = groups[cur] || []).push(el);
+  }
+  const bar = document.createElement('div'); bar.id = 'setTabs';
+  S.innerHTML = ''; S.appendChild(bar);
+  const sel = cfg.setTab && groups[cfg.setTab] ? cfg.setTab : 'place';
+  for (const [id, label] of SET_TABS) { if (!groups[id]) continue;
+    const b = document.createElement('button'); b.textContent = label; b.dataset.tab = id; b.className = id === sel ? 'on' : ''; bar.appendChild(b);
+    const box = document.createElement('div'); box.className = 'setTab'; box.dataset.tab = id; box.style.display = id === sel ? '' : 'none';
+    groups[id].forEach(e => box.appendChild(e)); S.appendChild(box);
+    b.onclick = () => { cfg.setTab = id; save(); bar.querySelectorAll('button').forEach(x => x.className = x === b ? 'on' : '');
+      S.querySelectorAll('.setTab').forEach(x => x.style.display = x.dataset.tab === id ? '' : 'none'); S.scrollTop = 0; window.scrollTo(0, 0); };
+  }
+}
+
 function settingsUI(){
   const S = $('setView');
   const num = (k,l,min,max,step=1) => `<div class="row"><span>${l}</span><input type="number" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${cfg[k]}"></div>`;
@@ -1426,6 +1538,27 @@ function settingsUI(){
   <h3>🔋 Економія батареї</h3>
   ${chk('batterySaver','При низькому заряді оновлювати раз на хвилину (попередження працюють)')}
   ${num('batteryPct','Низький заряд — нижче, %',5,50,5)}
+  <h2>Безпека</h2>
+  <h3>📡 Звуковий «парктронік»</h3>
+  ${chk('parktronic','Пікати частіше, чим ближче ціль (поки відкрита програма)')}
+  ${num('parkKm','… починати з відстані, км',5,60,5)}
+  <h3>🛡 Укриття</h3>
+  ${chk('shelterHint','При «Ціль поруч» показувати стрілку до найближчого укриття')}
+  <div class="note">${cfg.shelters.length ? 'Збережено укриттів: ' + cfg.shelters.length : 'Укриття ще не додані'} — додати у вкладці «Друзі» → «Мої укриття».</div>
+  <h3>🗓 Розклад тиші</h3>
+  ${chk('quietSched','Тихо за розкладом (лише «Ціль поруч» звучить)')}
+  ${sel('quietDays','Дні',{work:'Пн–Пт',weekend:'Сб–Нд',all:'Щодня'})}
+  ${num('quietFrom','З години',0,23)}
+  ${num('quietTo','До години',0,23)}
+  ${NATIVE ? chk('phonesNight','🎧 Вночі звук лише в навушники / Bluetooth (без них — тихо, крім «Ціль поруч»)') : ''}
+  <h3>🧒 Дитячий режим</h3>
+  ${chk('kidMode','Простий екран: зелене «Тихо» / червоне «Йди в укриття»')}
+  <div class="note">Вийти — тримати палець на екрані 3 секунди.</div>
+  <h3>📴 Звʼязок і підсумки</h3>
+  ${chk('offlineWarn','Велике попередження, коли немає звʼязку більше 3 хв')}
+  ${chk('nightSummary','☀️ Зранку показати підсумок ночі')}
+  <div class="row"><button class="btn alt" id="nsBtn">☀️ Показати підсумок зараз</button></div>
+  ${NATIVE ? `<h3>⌚ Годинник і екран блокування</h3>${chk('watchImportant','На годинник — лише балістика, ракети й «Ціль поруч»')}${chk('lockStatus','Стан радара видно на екрані блокування')}` : ''}
   <h2>Ще</h2>
   ${chk('quickSay','🗣 Кнопка «Що поруч?» на радарі' + (NATIVE ? ' і у віджеті' : ''))}
   ${chk('confirmNear','⏰ «Ціль поруч» повторювати, поки не натисну «Я в безпеці»')}
@@ -1450,9 +1583,12 @@ function settingsUI(){
   <h3>💾 Копія налаштувань</h3>
   <div class="note">Місця, друзі, укриття й налаштування — у файл. Перенесіть на новий телефон або ПК. Файл зберігається лише там, де ви вкажете.</div>
   <div class="row" style="justify-content:flex-start;gap:6px"><button class="btn" id="bkSave">💾 Зберегти у файл</button><button class="btn alt" id="bkLoad">📂 Відновити з файлу</button><input type="file" id="bkFile" accept=".json,application/json" style="display:none"></div>
+  <h2>Вигляд і голос</h2>
   ${chk('big','Великий шрифт і кнопки')}
   ${sel('theme','Тема',{dark:'Темна',light:'Світла',contrast:'Контрастна (слабкий зір)',red:'Червона нічна'})}
   ${chk('cone','Прогноз: де ціль буде за 5 і 10 хв')}
+  ${chk('trail','🐍 Хвіст траєкторії (звідки ціль летіла)')}
+  ${num('trailMin','… за останні, хв',3,30,1)}
   ${chk('friendsRadar','Показувати друзів і свої місця на радарі')}
   <h3>Голос і гучність</h3>
   ${chk('voiceNear','Голос для «Ціль поруч»')}
@@ -1497,6 +1633,7 @@ function settingsUI(){
   $('gpsBtn').onclick = () => gpsOnce(true);
   $('diagBtn').onclick = openDiag; $('guideBtn').onclick = openGuide;
   $('monBtn').onclick = () => monitorMode(true);
+  $('nsBtn').onclick = () => nightSummary(true);
   $('voiceTest').onclick = () => { unlockAudio(); const t = cfg.shortPhrases ? shortPhrase('Наближення цілі. Шахед. 8 кілометрів.') : 'Наближення цілі. Шахед. 8 кілометрів.';
     NATIVE && NATIVE.sayNow ? NATIVE.sayNow(t) : speakNow(t); };
   bindPlaces(S);
@@ -1510,6 +1647,7 @@ function settingsUI(){
   if ($('svc')) $('svc').onchange = e => e.target.checked ? NATIVE.startService() : NATIVE.stopService();
   if ($('batBtn')) $('batBtn').onclick = () => NATIVE.requestBattery();
   if ($('updBtn')) $('updBtn').onclick = () => NATIVE.checkUpdate();
+  settingsTabs(S);
 }
 function setPlace(lat, lon, name){ cfg.lat = lat; cfg.lon = lon; cfg.name = name; save(); st.alerted.clear(); st.hist = {}; if (map) map.setView([lat,lon], 9); poll(); }
 function gpsOnce(center){
