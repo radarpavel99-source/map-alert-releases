@@ -57,6 +57,7 @@ nav button.on{color:#fff}
 #results div,#frRes div{padding:9px 12px;border-bottom:1px solid #0f2a19}
 #tip{position:fixed;left:8px;right:8px;bottom:70px;background:#111e;border:1px solid #444;border-radius:12px;padding:12px;font-size:13px;line-height:1.45;display:none;z-index:2000;white-space:pre-line}
 #tip .x{float:right;font-size:18px;color:#aaa}
+#zoneLive{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 64px);left:8px;right:8px;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);border:2px solid;border-radius:12px;padding:8px 12px;font-weight:700;text-align:center;z-index:2999;display:none;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:auto}
 #banner{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:8px;right:8px;background:#b00020;color:#fff;border-radius:12px;padding:12px;font-weight:700;text-align:center;z-index:3000;display:none;white-space:pre-line;box-shadow:0 4px 20px #000a}
 .leaflet-tooltip.tlbl{background:transparent;border:0;box-shadow:none;color:#fff;font-weight:700;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000;padding:0}.leaflet-tooltip.tlbl:before{display:none}
 #start{position:fixed;inset:0;background:#04140aee;z-index:4000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px}
@@ -91,7 +92,7 @@ body.big{font-size:19px}body.big nav,body.big nav button{font-size:13px!importan
   </nav>
 </div>
 <div id="tip"></div>
-<div id="banner"></div>
+<div id="banner"></div><div id="zoneLive"></div>
 <div id="start">
   <div style="font-size:22px;font-weight:700;color:#7CFC9A">Map Alert</div>
   <div>Радар повітряних загроз.<br>Дані: neptun.in.ua</div>
@@ -462,14 +463,27 @@ function alerts(){
       curVol = (lvl === 2 ? cfg.volNear : cfg.volAttn) / 100;
       beep(lvl === 2 ? 5 : 3, lvl === 2 ? 1600 : 1200); vib(lvl === 2 ? [800,200,800,200,800] : [400,200,400]);
       if (lvl === 2 ? cfg.voiceNear : cfg.voiceAttn) say(lvl === 2 ? `Ціль поруч! ${tname(t)}. ${Math.round(t.d)} кілометри. Укриття!` : `Особлива увага. ${tname(t)}. ${Math.round(t.d)} кілометрів.`);
-      banner(`${lvl === 2 ? '🔴 ЦІЛЬ ПОРУЧ — УКРИТТЯ!' : '🟠 ОСОБЛИВА УВАГА'}\n${tname(t)} — ${t.d.toFixed(1)} км${t.eta != null ? ' · підліт ' + fmtEta(t) : ''}${shelterLine()}`, lvl === 2 ? '#c00000' : '#c06a00');
+      st.zoneHide = null;   // a new / closer target shows the live banner again
       notify(lvl === 2 ? 'ЦІЛЬ ПОРУЧ' : 'Особлива увага', `${tname(t)} — ${t.d.toFixed(1)} км`); curVol = 1;
   }
   st.zone = zTop;
+  liveZone(cfg.zoneOn ? st.all.filter(t => ok(t) && t.d <= cfg.attentionKm).sort((a,b) => a.d - b.d)[0] : null);
   const close = new Set(st.all.filter(t => t.d <= cfg.autoKm && typeOn(t)).map(t => t.id));
   if ([...close].some(id => !st.autoSeen.has(id))) show('radarView');
   st.autoSeen = close;
   st.lastD = Object.fromEntries(st.all.map(t => [t.id, t.d]));
+}
+
+// one live banner on a see-through background: the closest target in the zone, updated in place, gone when clear
+function liveZone(t){
+  const z = $('zoneLive'); if (!z) return;
+  if (!t || st.zoneHide === t.id) { z.style.display = 'none'; return; }
+  const lvl = t.d <= cfg.nearKm ? 2 : 1, col = lvl === 2 ? '#ff3b3b' : '#ffae3b';
+  z.style.display = 'block'; z.style.borderColor = col; z.style.color = col;
+  z.innerHTML = `<div style="font-size:1.15em">${lvl === 2 ? '🔴 ЦІЛЬ ПОРУЧ — УКРИТТЯ!' : '🟠 ОСОБЛИВА УВАГА'}</div>
+    <div style="color:#fff">${tname(t)} — <b>${t.d.toFixed(1)} км</b> · ${fmtSpeed(t)}${t.eta != null ? ' · підліт ' + fmtEta(t) : t.closing != null && t.closing < 0 ? ' · віддаляється' : ''}</div>
+    <div style="color:#ddd;font-weight:400;font-size:.85em">${(t.locality || t.region || '').replace(/[<>&]/g,'')}${shelterLine().replace(/\n/g,' ')}</div>`;
+  z.onclick = () => { st.zoneHide = t.id; z.style.display = 'none'; };
 }
 
 // ---------- radar ----------
