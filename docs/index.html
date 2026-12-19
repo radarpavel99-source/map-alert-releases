@@ -54,7 +54,7 @@ nav button.on{color:#fff}
 .row input[type=range]{width:45%}
 .btn{background:#1f7a3a;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px}
 .btn.alt{background:#24324a}
-#results div,#frRes div{padding:9px 12px;border-bottom:1px solid #0f2a19}
+#results div,#frRes div,#plRes div{padding:9px 12px;border-bottom:1px solid #0f2a19}
 #tip{position:fixed;left:8px;right:8px;bottom:70px;background:#111e;border:1px solid #444;border-radius:12px;padding:12px;font-size:13px;line-height:1.45;display:none;z-index:2000;white-space:pre-line}
 #tip .x{float:right;font-size:18px;color:#aaa}
 #zoneLive{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 64px);left:8px;right:8px;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);border:2px solid;border-radius:12px;padding:8px 12px;font-weight:700;text-align:center;z-index:2999;display:none;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:auto}
@@ -66,6 +66,11 @@ body.light{--bg:#eef3ef;background:#eef3ef;color:#111}body.light .card{backgroun
 body.contrast{--bg:#000;background:#000;color:#fff}body.contrast .card{background:#000!important;border:2px solid #ff0!important;color:#fff}body.contrast nav button{color:#ff0}body.contrast .note{color:#fff!important;opacity:1}
 .olbl{font:600 11px sans-serif;color:#fff;text-align:center;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap;line-height:1.25}
 body.big{font-size:19px}body.big nav,body.big nav button{font-size:13px!important;padding:4px!important}body.big button,body.big .btn{font-size:18px;padding:12px 16px}body.big input[type=checkbox]{transform:scale(1.4)}
+#sheet{position:fixed;inset:0;background:var(--bg,#04140a);z-index:3500;display:none;flex-direction:column}
+#sheet .sh-h{display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;border-bottom:1px solid #1f4a30;font-size:17px}
+#sheet .sh-b{overflow:auto;flex:1;padding-bottom:30px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;flex-basis:100%}.chip{padding:3px 8px;border-radius:10px;font-size:12px;font-weight:700;color:#fff}
+.chip.r{background:#b00020}.chip.o{background:#b45309}.chip.g{background:#166534}
 </style>
 </head>
 <body>
@@ -114,6 +119,7 @@ const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   radarRange:2, rings:'5,10,15,20,25,30', ringStep:10, sweep:'dashed', labels:true, bg:'dark', names:true, courseKm:30,
   mapStyle:'dark', mapRange:3,
   privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
+  places:[], sounds:{ballistic:'siren',missile:'siren',uav:'beep',near:'siren',clear:'chime'}, vibTypes:true, batterySaver:true, batteryPct:15, shelterSince:0,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem('cfg') || '{}'));
 cfg.types = Object.assign({}, DEF.types, cfg.types || {});
@@ -123,6 +129,7 @@ if (!cfg.mapBgSet) { cfg.mapBgSet = true; if (cfg.bg === 'classic') { cfg.bg = '
 if (!cfg.compassSet) { cfg.compassSet = true; cfg.compass = true; }  // one-time: turn compass mode on
 if (!cfg.trackStyleSet) { cfg.trackStyleSet = true; cfg.trackStyle = 'times'; }  // one-time: routes with start/end time
 cfg.tgKinds = Object.assign({}, DEF.tgKinds, cfg.tgKinds || {});
+cfg.sounds = Object.assign({}, DEF.sounds, cfg.sounds || {});
 if (!cfg.tgKindsV2) { cfg.tgKindsV2 = true; Object.assign(cfg.tgKinds, {strat:true, ballistic:true, cruise:true, launch:true, uav:true, jet:true}); cfg.tgLocalOnly = true; }  // one-time: missiles always, drones only in my zone
 const st = {zl:{}, zs:{}, zone:0, all:[], near:[], updated:null, error:null, hist:{}, lastD:{}, alerted:new Set(), said:{}, sel:null, autoSeen:new Set()};
 
@@ -170,7 +177,9 @@ async function pollAlerts(){
       const me = areaAt(cfg.lat, cfg.lon); cfg.myRaion = me.rkey || ''; cfg.myOblast = me.okey || '';   // the background service checks these keys
       if (on && !cfg.alertOn) { cfg.alertStart = Date.now(); }
       if (!on && cfg.alertOn && cfg.allClear) {   // all clear
-        banner('✅ ВІДБІЙ ТРИВОГИ\n' + (me.raion || cfg.name || ''), '#1f6b3a'); notify('Відбій тривоги', me.raion || cfg.name || ''); say('Відбій тривоги.'); }
+        const sh = cfg.shelterSince ? `\n🛡 Можна виходити з укриття (ви там ${fmtHMS(Date.now() - cfg.shelterSince)})` : '';
+        banner('✅ ВІДБІЙ ТРИВОГИ\n' + (me.raion || cfg.name || '') + sh, '#1f6b3a'); notify('Відбій тривоги', (me.raion || cfg.name || '') + sh); signal('clear');
+        say(cfg.shelterSince ? 'Відбій тривоги. Можна виходити з укриття.' : 'Відбій тривоги.'); }
       cfg.alertOn = on; save(); } } catch(e) {}
 }
 const alertColor = lvl => lvl === 'red' ? [214,40,40] : lvl === 'yellow' ? [255,159,28] : null;
@@ -241,7 +250,7 @@ async function poll(){
     }
     st.all = list;
     st.near = list.filter(t => t.d <= cfg.radius);
-    alerts(); friendsCheck(list); recordTracks(list);
+    alerts(); friendsCheck(list); placesCheck(); recordTracks(list); quickToggles();
   } catch (e) { st.error = e.message; }
   renderAll();
 }
@@ -306,7 +315,8 @@ window.addFriendCode = addFriendCode;
 if (location.hash.startsWith('#f=')) setTimeout(() => { addFriendCode(location.hash); history.replaceState(null, '', location.pathname); }, 800);
 function extrasHtml(){
   const n = nearestShelter();
-  return `<div class="card"><h3>📲 Поділитися програмою</h3>
+  return `<div class="card"><h3>🩹 Довідник без інтернету</h3><div class="note">Тривожна валіза, перша допомога, що робити при вибуху й пожежі.</div><button class="btn" id="guideBtn2">🩹 Відкрити довідник</button></div>
+  <div class="card"><h3>📲 Поділитися програмою</h3>
     <div class="note">${NATIVE && NATIVE.shareApk ? 'Надішле файл програми для телефона (APK) або для компʼютера (Windows) через Telegram, Viber, Bluetooth, Quick Share… Друг відкриє файл і встановить. Ваші налаштування й друзі у файл не потрапляють.' : 'Надішле посилання на сторінку завантаження (Android, ПК, iPhone).'}</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap">${NATIVE && NATIVE.shareApk ? '<button class="btn" id="apkShare">📱 Файл для Android</button>' : ''}${NATIVE && NATIVE.sharePc ? '<button class="btn" id="pcShare">💻 Файл для ПК</button>' : ''}<button class="btn alt" id="linkShare">🔗 Посилання</button></div></div>
   <div class="card"><h3>📍 Поділитися моїм місцем</h3>
@@ -330,6 +340,7 @@ function extrasHtml(){
 }
 function bindExtras(){
   if ($('apkShare')) $('apkShare').onclick = () => NATIVE.shareApk();
+  if ($('guideBtn2')) $('guideBtn2').onclick = openGuide;
   if ($('pcShare')) $('pcShare').onclick = () => NATIVE.sharePc();
   $('linkShare').onclick = () => shareText('Map Alert — радар повітряних цілей. Завантажити (Android, ПК, iPhone):\nhttps://github.com/radarpavel99-source/map-alert-releases/releases/latest');
   $('myName').onchange = () => { cfg.myName = $('myName').value.trim(); save(); };
@@ -405,7 +416,8 @@ function tracksFrom(){   // start time for the chosen period
   return Infinity;
 }
 let timer = null;
-function schedule(){ clearInterval(timer); timer = setInterval(poll, Math.max(5, +cfg.poll) * 1000); }
+function schedule(){ clearInterval(timer); st.saving = typeof batterySaving === 'function' && batterySaving();   // low battery: once a minute
+  timer = setInterval(poll, (st.saving ? Math.max(60, +cfg.poll) : Math.max(5, +cfg.poll)) * 1000); }
 
 // ---------- alerts ----------
 let audio = null;
@@ -441,11 +453,12 @@ function alerts(){
   const ok = t => typeOn(t) && !(nightNow() && t.d > cfg.nightKm);   // night mode: only close targets wake you
   const watched = st.near.filter(ok);
   const fresh = watched.filter(t => !st.alerted.has(t.id));
+  if (fresh.length) calAdd(fresh.length);
   watched.forEach(t => st.alerted.add(t.id));
   if (fresh.length && cfg.enterAlert) {
     const t = fresh[0];
-    beep(); vib([300,150,300]);
-    banner(`⚠ ЦІЛЬ У ЗОНІ ${cfg.radius} км\n${tname(t)} — ${t.d.toFixed(0)} км · ${fmtEta(t)}`);
+    signal(t.type);
+    banner(`⚠ ЦІЛЬ У ЗОНІ ${cfg.radius} км\n${tname(t)} — ${arrowTxt(brg(cfg.lat, cfg.lon, t.lat, t.lon))} ${t.d.toFixed(0)} км · ${fmtEta(t)}`);
     notify('Загроза поруч', fresh.map(t => `${tname(t)} — ${t.d.toFixed(0)} км`).join('\n'));
   }
   if (cfg.approach) for (const t of st.all) {
@@ -453,9 +466,9 @@ function alerts(){
     const prev = st.lastD[t.id];
     if (t.d <= cfg.approachKm && prev != null && t.d < prev - 0.3 && Date.now()/1000 - (st.said[t.id]||0) > cfg.approachRepeat) {
       st.said[t.id] = Date.now()/1000;
-      beep(2, 1400); vib([500,200,500,200,500]);
+      signal(t.type);
       say(`Наближення цілі. ${tname(t)}. ${Math.round(t.d)} кілометрів.` + (t.eta != null ? ` Підліт приблизно ${Math.round(t.eta)} хвилин.` : ''));
-      banner(`⚠ НАБЛИЖЕННЯ ЦІЛІ\n${tname(t)} — ${t.d.toFixed(0)} км · ${fmtSpeed(t)}\nПідліт ${fmtEta(t)}`);
+      banner(`⚠ НАБЛИЖЕННЯ ЦІЛІ\n${tname(t)} — ${arrowTxt(brg(cfg.lat, cfg.lon, t.lat, t.lon))} ${t.d.toFixed(0)} км · ${closingTxt(t)}\n${fmtSpeed(t)} · підліт ${fmtEta(t)}`);
       notify('Наближення цілі', `${tname(t)} — ${t.d.toFixed(0)} км, ${fmtEta(t)}`);
     }
   }
@@ -473,7 +486,7 @@ function alerts(){
   }
   if (zFire) { const [t, lvl] = zFire;
       curVol = (lvl === 2 ? cfg.volNear : cfg.volAttn) / 100;
-      beep(lvl === 2 ? 5 : 3, lvl === 2 ? 1600 : 1200); vib(lvl === 2 ? [800,200,800,200,800] : [400,200,400]);
+      signal(lvl === 2 ? 'near' : t.type);
       if (lvl === 2 ? cfg.voiceNear : cfg.voiceAttn) say(lvl === 2 ? `Ціль поруч! ${tname(t)}. ${Math.round(t.d)} кілометри. Укриття!` : `Особлива увага. ${tname(t)}. ${Math.round(t.d)} кілометрів.`);
       st.zoneHide = null;   // a new / closer target shows the live banner again
       notify(lvl === 2 ? 'ЦІЛЬ ПОРУЧ' : 'Особлива увага', `${tname(t)} — ${t.d.toFixed(1)} км`); curVol = 1;
@@ -493,7 +506,8 @@ function liveZone(t){
   const lvl = t.d <= cfg.nearKm ? 2 : 1, col = lvl === 2 ? '#ff3b3b' : '#ffae3b';
   z.style.display = 'block'; z.style.borderColor = col; z.style.color = col;
   z.innerHTML = `<div style="font-size:1.15em">${lvl === 2 ? '🔴 ЦІЛЬ ПОРУЧ — УКРИТТЯ!' : '🟠 ОСОБЛИВА УВАГА'}</div>
-    <div style="color:#fff">${tname(t)} — <b>${t.d.toFixed(1)} км</b> · ${fmtSpeed(t)}${t.eta != null ? ' · підліт ' + fmtEta(t) : t.closing != null && t.closing < 0 ? ' · віддаляється' : ''}</div>
+    <div style="color:#fff">${tname(t)} — <b>${arrowTxt(brg(cfg.lat, cfg.lon, t.lat, t.lon))} ${t.d.toFixed(1)} км</b> · ${closingTxt(t)}</div>
+    <div style="color:#fff;font-weight:400">${fmtSpeed(t)}${t.eta != null ? ' · підліт ' + fmtEta(t) : ''}</div>
     <div style="color:#ddd;font-weight:400;font-size:.85em">${(t.locality || t.region || '').replace(/[<>&]/g,'')}${shelterLine().replace(/\n/g,' ')}</div>`;
   z.onclick = () => { st.zoneHide = t.id; z.style.display = 'none'; };
 }
@@ -751,8 +765,10 @@ function setTiles(){ if (!map) return; if (tileLayer) map.removeLayer(tileLayer)
 function quickToggles(){   // sound / voice / vibration on/off right on the radar screen
   const Q = $('qt'); if (!Q) return;
   Q.innerHTML = [['sound','🔔 Звук'],['voice','🗣 Голос'],['vibrate','📳 Вібрація']].map(([k,l]) =>
-    `<button data-q="${k}" class="${cfg[k] ? 'on' : ''}">${l} ${cfg[k] ? 'увімк' : 'вимк'}</button>`).join('') + '<button id="sosBtn" style="background:#8b0000;color:#fff">🆘 Я в укритті</button>';
+    `<button data-q="${k}" class="${cfg[k] ? 'on' : ''}">${l} ${cfg[k] ? 'увімк' : 'вимк'}</button>`).join('') + `<button id="shBtn" style="background:${cfg.shelterSince ? '#1e5fa8' : '#14532d'};color:#fff">${cfg.shelterSince ? '🛡 ' + fmtHMS(Date.now() - cfg.shelterSince) + ' вийшов' : '🛡 Я в укритті'}</button>` +
+    '<button id="sosBtn" style="background:#8b0000;color:#fff">🆘 Повідомити</button>' + (st.saving ? '<span class="chip o">🔋 Економний режим: оновлення раз на хвилину</span>' : '') + placesChips();
   $('sosBtn').onclick = () => shareText('Я в укритті 🛡 Зі мною все добре.');
+  $('shBtn').onclick = shelterToggle;
   if (st.focus) { Q.insertAdjacentHTML('afterbegin', `<button id="focusOff" style="background:#1e5fa8;color:#fff;flex-basis:100%">👤 Радар: ${esc(st.focus.name)} — ✕ повернутись до себе</button>`);
     $('focusOff').onclick = () => { st.focus = null; quickToggles(); renderAll(); drawRadar(); }; }
   Q.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { cfg[b.dataset.q] = !cfg[b.dataset.q]; save(); quickToggles();
@@ -956,7 +972,7 @@ function renderAllCore(){
       `<div class="card" style="${m.national ? 'border-color:#d62828;background:#2a0d0d' : m.local ? 'border-color:#ffd60a' : ''}"><small>${new Date(m.time).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})} · ${m.icon} ${m.label}${m.src ? ' · ' + m.src : ''}</small><div>${m.text.replace(/[<>&]/g, c => ({"<":"&lt;",">":"&gt;","&":"&amp;"})[c])}</div></div>`).join('')
       : '<div class="note">Повідомлення каналів моніторингу завантажуються…</div>')
     : '<div class="note">Повідомлення Повітряних сил (пуски, балістика, крилаті ракети) доступні в Android-програмі та програмі для ПК.</div>';
-  $('listView').innerHTML = statsHtml() + tgHtml + (st.all.length ? st.all.slice(0,80).map(t => `<div class="card ${t.d <= cfg.radius ? 'near' : ''}" data-id="${t.id}">
+  $('listView').innerHTML = (placesChips() ? `<div class="card"><h3>📍 Мої місця</h3>${placesChips()}</div>` : '') + statsHtml() + calHtml() + shelterLogHtml() + tgHtml + (st.all.length ? st.all.slice(0,80).map(t => `<div class="card ${t.d <= cfg.radius ? 'near' : ''}" data-id="${t.id}">
       <h3 style="color:${tcolTxt(t)}">${tname(t)} — ${isFinite(t.d) ? t.d.toFixed(0) + ' км' : ''}</h3>
       <div>${fmtSpeed(t)} · ${fmtEta(t)}${t.heading != null ? ' · курс ' + Math.round(t.heading) + '°' : ''}</div>
       <small>${[t.locality, t.region].filter(Boolean).join(', ')}</small></div>`).join('')
@@ -966,12 +982,247 @@ function renderAllCore(){
 }
 
 // ---------- settings ----------
+// ================= extras: my places, system check, sounds & vibration by type, shelter timer, month calendar,
+// offline guide, settings backup, battery saving, direction arrow. Everything stays on this device.
+const ARROWS = ['↑','↗','→','↘','↓','↙','←','↖'];
+const arrowTxt = b => { const i = Math.round(((b % 360) + 360) % 360 / 45) % 8; return ARROWS[i] + ' ' + ['Пн','ПнСх','Сх','ПдСх','Пд','ПдЗх','Зх','ПнЗх'][i]; };
+const closingTxt = t => t.closing == null ? '' : t.closing > 5 ? `наближається ${(t.closing/60).toFixed(1)} км/хв` : t.closing < -5 ? 'віддаляється' : 'рухається вздовж';
+const svcOn = () => !!(NATIVE && NATIVE.serviceRunning && NATIVE.serviceRunning());
+
+// ---------- sheet (full-screen panel) ----------
+function sheet(title, html, onOpen){
+  let s = $('sheet'); if (!s) { s = document.createElement('div'); s.id = 'sheet'; document.body.appendChild(s); }
+  s.innerHTML = `<div class="sh-h"><b>${title}</b><button class="btn alt" id="shClose">✕</button></div><div class="sh-b">${html}</div>`;
+  s.style.display = 'flex'; $('shClose').onclick = () => { s.style.display = 'none'; };
+  if (onOpen) onOpen(s);
+}
+
+// ---------- 3 + 4. sound and vibration by threat type ----------
+const SGROUPS = [['ballistic','☄ Балістика'],['missile','🚀 Ракети'],['uav','🛩 Шахеди / БпЛА'],['near','🔴 Ціль поруч'],['clear','✅ Відбій']];
+const SOUNDS = {default:'Стандартний', siren:'Сирена', beep:'Гудок', chime:'Дзвін', pulse:'Пульс', off:'Без звуку'};
+const VIBS = {ballistic:[900,250,900,250,900], missile:[700,200,200,200,700,200,200], uav:[180,180,180,180,180], near:[800,200,800,200,800,200,800], clear:[150,120,150]};
+const VIBTXT = {ballistic:'▬▬▬ ▬▬▬ ▬▬▬', missile:'▬ ▪ ▬ ▪', uav:'▪ ▪ ▪', near:'▬▬ ▬▬ ▬▬ ▬▬', clear:'▪▪'};
+function sgroup(type){ return type === 'ballistic' ? 'ballistic' : ['missile','cruise','strat','launch','mig'].includes(type) ? 'missile' : (type === 'near' || type === 'clear') ? type : 'uav'; }
+function playSound(name){
+  if (name === 'off') return;
+  if (name === 'default' || !name) return beep(3, 1000);
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); const T = audio.currentTime;
+    const tone = (f, a, b, type='sine', f2) => { const o = audio.createOscillator(), g = audio.createGain(); o.type = type; o.frequency.setValueAtTime(f, T+a);
+      if (f2) o.frequency.linearRampToValueAtTime(f2, T+b); g.gain.setValueAtTime(.3*curVol, T+a); g.gain.exponentialRampToValueAtTime(.001, T+b);
+      o.connect(g); g.connect(audio.destination); o.start(T+a); o.stop(T+b); };
+    if (name === 'siren') for (let i = 0; i < 3; i++) { tone(600, i*1.4, i*1.4+.7, 'sawtooth', 1200); tone(1200, i*1.4+.7, i*1.4+1.4, 'sawtooth', 600); }
+    else if (name === 'chime') { tone(880, 0, 1.2); tone(1320, .35, 1.8); }
+    else if (name === 'pulse') for (let i = 0; i < 6; i++) tone(1500, i*.22, i*.22+.12, 'square');
+    else for (let i = 0; i < 3; i++) tone(1000, i*.4, i*.4+.22, 'square');
+  } catch(e) {}
+}
+// one signal per warning: the background service plays it itself while it runs
+function signal(type, force){
+  if (svcOn() && !force) return;
+  const g = sgroup(type), snd = (cfg.sounds || {})[g] || 'default';
+  if (NATIVE && NATIVE.testFeel) { if (cfg.sound || force) NATIVE.testFeel(g, cfg.sound ? snd : 'off'); return; }
+  if (cfg.sound) playSound(snd);
+  vib(cfg.vibTypes ? VIBS[g] : [300,150,300]);
+}
+
+// ---------- 1. my places ----------
+const placeSeen = {};
+function placesState(){
+  return (cfg.places || []).filter(p => p.lat != null).map(p => ({p, th: st.all.filter(typeOn).map(t => ({t, d: dist(p.lat, p.lon, t.lat, t.lon)}))
+    .filter(x => x.d <= p.radius).sort((a,b) => a.d - b.d)}));
+}
+function placesCheck(){
+  for (const {p, th} of placesState()) for (const {t, d} of th) {
+    const k = p.name + '|' + t.id; if (placeSeen[k]) continue; placeSeen[k] = Date.now();
+    if (svcOn() || p.on === false) continue;   // the background service warns itself
+    signal(t.type); banner(`📍 ${p.name}: ціль у зоні ${p.radius} км\n${tname(t)} — ${arrowTxt(brg(p.lat, p.lon, t.lat, t.lon))} ${d.toFixed(0)} км`, '#b45309');
+    notify(`📍 ${p.name}: ціль у зоні`, `${tname(t)} — ${d.toFixed(0)} км`); say(`${p.name}. ${tname(t)}. ${Math.round(d)} кілометрів.`);
+  }
+}
+function placesChips(){
+  const ps = placesState(); if (!ps.length) return '';
+  return `<div class="chips">${ps.map(({p, th}) => { const x = th[0];
+    return `<span class="chip ${x ? (x.d <= 10 ? 'r' : 'o') : 'g'}">${esc(p.icon || '📍')} ${esc(p.name)}: ${x ? `${tname(x.t)} ${x.d.toFixed(0)} км` : 'тихо'}</span>`; }).join('')}</div>`;
+}
+function searchPlaces(q){   // offline search in the built-in list: the name you type is not sent anywhere
+  q = q.trim().toLowerCase(); if (q.length < 2) return [];
+  return PLACES.filter(p => p[0].toLowerCase().startsWith(q)).sort((a,b) => b[3] - a[3]).slice(0, 12)
+    .map(p => ({n: p[0], lat: p[1], lon: p[2], o: (areaAt(p[1], p[2]).oblast || '')}));
+}
+function placesHtml(){
+  const ps = cfg.places || [];
+  return `<h2>📍 Мої місця</h2><div class="note">Дім, робота, батьки, дача — кожне зі своїм радіусом. Сповіщення з назвою місця. Пошук працює без інтернету.</div>
+  ${ps.map((p,i) => `<div class="row"><span>${esc(p.icon || '📍')} <b>${esc(p.name)}</b> <small style="opacity:.7">${esc(p.place || '')}</small></span>
+    <span style="white-space:nowrap"><input type="number" data-pr="${i}" value="${p.radius}" min="1" max="300" style="width:58px"> км
+    <input type="checkbox" data-po="${i}" ${p.on !== false ? 'checked' : ''}> <button class="btn alt" data-pd="${i}">✕</button></span></div>`).join('')}
+  <div class="row"><select id="plIcon" style="max-width:60px">${['🏠','🏢','👵','🏡','🏫','🏥','📍'].map(x => `<option>${x}</option>`).join('')}</select>
+    <input type="text" id="plName" placeholder="Назва (Робота)" style="max-width:none;flex:1"></div>
+  <div class="row"><input type="text" id="plQ" placeholder="Населений пункт" style="max-width:none;flex:1"><input type="number" id="plR" value="20" min="1" max="300" style="width:58px"> км</div>
+  <div id="plRes"></div>`;
+}
+function bindPlaces(S){
+  const q = $('plQ'); if (!q) return;
+  q.oninput = () => { const res = searchPlaces(q.value);
+    $('plRes').innerHTML = res.map((r,i) => `<div data-pi="${i}">${esc(r.n)}${r.o ? ' — ' + esc(r.o) : ''}</div>`).join('') || (q.value.trim().length > 1 ? '<div>Нічого не знайдено</div>' : '');
+    $('plRes').querySelectorAll('[data-pi]').forEach(el => el.onclick = () => { const r = res[el.dataset.pi];
+      (cfg.places = cfg.places || []).push({name: $('plName').value.trim() || r.n, place: r.n, icon: $('plIcon').value, lat: r.lat, lon: r.lon, radius: +$('plR').value || 20, on: true});
+      save(); settingsUI(); }); };
+  S.querySelectorAll('[data-pr]').forEach(el => el.onchange = () => { cfg.places[el.dataset.pr].radius = +el.value || 20; save(); });
+  S.querySelectorAll('[data-po]').forEach(el => el.onchange = () => { cfg.places[el.dataset.po].on = el.checked; save(); });
+  S.querySelectorAll('[data-pd]').forEach(el => el.onclick = () => { if (confirm('Видалити місце?')) { cfg.places.splice(+el.dataset.pd, 1); save(); settingsUI(); } });
+}
+
+// ---------- 2. system check ----------
+function diagRows(){
+  const d = NATIVE && NATIVE.diag ? JSON.parse(NATIVE.diag()) : null, rows = [];
+  const add = (ok, text, fix, warn) => rows.push({ok, text, fix, warn});
+  const age = st.updated ? (Date.now() - st.updated) / 1000 : 1e9;
+  add(age < Math.max(60, cfg.poll * 3), age < 1e8 ? `Дані про цілі оновлено ${Math.round(age)} с тому` : 'Дані про цілі ще не отримано', null);
+  add(cfg.lat != null, cfg.lat != null ? `Місце: ${cfg.name}` : 'Місце не вибране', 'place');
+  add(cfg.sound, cfg.sound ? 'Звук увімкнено' : 'Звук вимкнено в програмі', 'sound');
+  if (d) {
+    add(d.service, d.service ? 'Фонова служба працює' : 'Фонова служба вимкнена — при закритій програмі сповіщень не буде', 'service');
+    add(d.notif, d.notif ? 'Сповіщення дозволені' : 'Сповіщення заборонені в Android', 'notif');
+    add(d.battery, d.battery ? 'Оптимізація батареї вимкнена' : 'Увімкнена економія батареї для програми — Android може її приспати', 'battery', true);
+    add(d.alarmVol >= 50, `Гучність будильника ${d.alarmVol}%`, 'alarmVol', true);
+    add(d.fullScreen, d.fullScreen ? 'Повноекранні попередження дозволені' : 'Повноекранні попередження заборонені', 'fullScreen', true);
+    add(d.location, d.location ? 'Доступ до місцезнаходження є' : 'Немає доступу до GPS (потрібен лише для «Стежити за GPS»)', 'location', true);
+    add(d.autoUpdate, d.autoUpdate ? 'Автооновлення дозволене' : 'Автооновлення не дозволене', 'autoUpdate', true);
+    add(d.lastOk && Date.now() - d.lastOk < 120e3, d.lastOk ? `Служба отримала дані ${Math.round((Date.now() - d.lastOk)/1000)} с тому` : 'Служба ще не отримала даних', 'service');
+    add(d.tgCount > 0, d.tgCount > 0 ? `Канали моніторингу: ${d.tgCount} повідомлень` : 'Канали моніторингу не відповідають', null, true);
+    add(d.charging || d.batPct > (cfg.batteryPct || 15), `Батарея ${d.batPct}%${d.charging ? ' (заряджається)' : ''}`, null, true);
+  } else {
+    const n = 'Notification' in window ? Notification.permission : 'none';
+    add(n === 'granted', n === 'granted' ? 'Сповіщення дозволені' : 'Сповіщення не дозволені', 'webNotif', true);
+    add(true, 'На iPhone тримайте програму відкритою: у фоні iOS її присипляє', null);
+  }
+  add(!!BASE, BASE ? 'Офлайн-карта завантажена' : 'Офлайн-карта ще не завантажена', null, true);
+  return rows;
+}
+function openDiag(){
+  const r = diagRows(), bad = r.filter(x => !x.ok && !x.warn).length, warn = r.filter(x => !x.ok && x.warn).length;
+  sheet('✅ Перевірка системи', `<div class="card" style="font-weight:700;color:${bad ? '#ff6b6b' : warn ? '#ffb347' : '#7CFC9A'}">${bad ? `❌ Проблем: ${bad}` : warn ? `⚠ Варто виправити: ${warn}` : '✅ Все готово до попереджень'}</div>
+    ${r.map((x,i) => `<div class="row"><span>${x.ok ? '✅' : x.warn ? '⚠' : '❌'} ${x.text}</span>${!x.ok && x.fix ? `<button class="btn" data-fx="${i}">Виправити</button>` : ''}</div>`).join('')}
+    <div class="row"><button class="btn" id="dgTest">🔊 Перевірити звук і вібрацію</button></div>
+    <div class="note">Перевірка йде на пристрої, нічого не передається.</div>`, s => {
+    s.querySelectorAll('[data-fx]').forEach(b => b.onclick = () => { const f = r[b.dataset.fx].fix;
+      if (f === 'place') { s.style.display = 'none'; show('setView'); }
+      else if (f === 'sound') { cfg.sound = true; save(); openDiag(); }
+      else if (f === 'webNotif') 'Notification' in window && Notification.requestPermission().then(openDiag);
+      else if (NATIVE && NATIVE.fix) { NATIVE.fix(f); setTimeout(openDiag, 1500); } });
+    $('dgTest').onclick = () => { unlockAudio(); signal('near', true); };
+  });
+}
+
+// ---------- 5. shelter timer ----------
+const fmtHMS = ms => { const s = Math.floor(ms/1000); return [Math.floor(s/3600), Math.floor(s/60)%60, s%60].map(x => String(x).padStart(2,'0')).join(':'); };
+function shelterToggle(){
+  if (cfg.shelterSince) {
+    const log = JSON.parse(localStorage.getItem('shelterLog') || '[]'); log.push([cfg.shelterSince, Date.now()]);
+    localStorage.setItem('shelterLog', JSON.stringify(log.slice(-200))); cfg.shelterSince = 0;
+  } else cfg.shelterSince = Date.now();
+  save(); quickToggles();
+}
+setInterval(() => { const b = $('shBtn'); if (b && cfg.shelterSince) b.textContent = '🛡 ' + fmtHMS(Date.now() - cfg.shelterSince) + ' вийшов'; }, 1000);
+function shelterLogHtml(){
+  const log = JSON.parse(localStorage.getItem('shelterLog') || '[]'); if (!log.length) return '';
+  const month = log.filter(x => x[0] > Date.now() - 30*864e5), tot = month.reduce((a,x) => a + x[1] - x[0], 0);
+  return `<div class="card"><h3>🛡 Журнал укриття</h3><div>За 30 днів: <b>${month.length}</b> раз, разом <b>${fmtHMS(tot)}</b></div>
+    ${log.slice(-5).reverse().map(x => `<div class="note" style="padding:2px 0">${new Date(x[0]).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} — ${fmtHMS(x[1]-x[0])}</div>`).join('')}</div>`;
+}
+
+// ---------- 6. month calendar ----------
+function calAdd(n){
+  if (NATIVE && NATIVE.calData) return;   // the Android service records it, also in the background
+  const c = JSON.parse(localStorage.getItem('cal') || '{}'), d = new Date(), k = d.toISOString().slice(0,10);
+  (c[k] = c[k] || new Array(24).fill(0))[d.getHours()] += n;
+  Object.keys(c).sort().slice(0, -62).forEach(x => delete c[x]); localStorage.setItem('cal', JSON.stringify(c));
+}
+function calHtml(){
+  let c = {}; try { c = JSON.parse(NATIVE && NATIVE.calData ? NATIVE.calData() : localStorage.getItem('cal') || '{}'); } catch(e) {}
+  const days = []; for (let i = 29; i >= 0; i--) { const d = new Date(Date.now() - i*864e5); days.push([d, c[d.toISOString().slice(0,10)] || new Array(24).fill(0)]); }
+  const sums = days.map(([d,a]) => a.reduce((x,y) => x+y, 0)), total = sums.reduce((a,b) => a+b, 0);
+  const hours = new Array(24).fill(0); days.forEach(([d,a]) => a.forEach((v,h) => hours[h] += v));
+  const wd = new Array(7).fill(0).map(() => new Array(24).fill(0)); days.forEach(([d,a]) => a.forEach((v,h) => wd[(d.getDay()+6)%7][h] += v));
+  const mx = Math.max(1, ...wd.flat()), dm = Math.max(1, ...sums);
+  let best = 0; for (let h = 1; h < 24; h++) if (hours[h] + hours[(h+1)%24] > hours[best] + hours[(best+1)%24]) best = h;
+  const col = (v, m) => v ? `rgba(214,40,40,${.25 + .75*v/m})` : '#1f3a28';
+  return `<div class="card"><h3>📅 Календар за 30 днів біля вас: ${total}</h3>
+    <div style="display:grid;grid-template-columns:repeat(30,1fr);gap:2px">${days.map(([d],i) => `<div title="${d.toLocaleDateString('uk-UA')} — ${sums[i]}" style="height:16px;border-radius:3px;background:${col(sums[i], dm)}"></div>`).join('')}</div>
+    <div style="display:flex;justify-content:space-between;font-size:11px;opacity:.7"><span>${days[0][0].toLocaleDateString('uk-UA',{day:'2-digit',month:'2-digit'})}</span><span>сьогодні</span></div>
+    <div style="display:grid;grid-template-columns:22px repeat(24,1fr);gap:1px;margin-top:8px;font-size:10px">${['Пн','Вт','Ср','Чт','Пт','Сб','Нд'].map((n,w) =>
+      `<span>${n}</span>` + wd[w].map((v,h) => `<div title="${n} ${h}:00 — ${v}" style="height:12px;background:${col(v, mx)}"></div>`).join('')).join('')}
+      <span></span>${hours.map((v,h) => `<span style="text-align:center;opacity:.6">${h % 6 ? '' : h}</span>`).join('')}</div>
+    <div style="margin-top:6px">${total ? `Найчастіше: <b>${String(best).padStart(2,'0')}:00–${String((best+2)%24).padStart(2,'0')}:00</b>` : 'Даних ще немає — календар заповнюється, коли цілі заходять у ваш радіус.'}</div></div>`;
+}
+
+// ---------- 7. offline guide ----------
+const BAG = ['Документи (копії в пакеті)','Гроші готівкою','Вода 1,5–2 л','Їжа на 2–3 дні','Аптечка й особисті ліки','Павербанк і кабель','Ліхтарик і батарейки',
+  'Ковдра / термоковдра','Теплий одяг, змінна білизна','Засоби гігієни','Свисток','Ніж / мультитул','Радіо на батарейках','Записані номери рідних'];
+const GUIDE = [
+  ['🛡 Укриття','<b>Правило двох стін</b>: між вами й вулицею — щонайменше дві стіни. Найкраще — підвал, паркінг, метро. Якщо укриття немає — коридор, ванна, подалі від вікон. Не стійте біля вікон і на балконі. Після вибуху не виходьте одразу — можуть бути повторні удари.'],
+  ['🩸 Сильна кровотеча','1. Безпека: переконайтесь, що вам нічого не загрожує.<br>2. Сильно притисніть рану рукою або тканиною й не відпускайте.<br>3. Кровотеча з руки чи ноги не спиняється — <b>турнікет</b> на 5–7 см вище рани (не на суглоб), затягнути до зупинки кровотечі, записати час.<br>4. Викликати <b>103</b> або <b>112</b>.'],
+  ['🔥 Опік','Охолоджуйте прохолодною (не крижаною) проточною водою 20 хв. Зніміть прикраси. Не відривайте одяг, що прилип. Не мажте олією чи кремом. Накрийте чистою плівкою або тканиною. Великий опік — <b>103</b>.'],
+  ['🦴 Перелом','Не вирівнюйте кінцівку. Зафіксуйте в тому положенні, в якому вона є (шина, дошка, згорнутий одяг), захопивши два сусідні суглоби. Холод через тканину. Відкритий перелом — спершу зупинити кровотечу.'],
+  ['💤 Непритомність','Перевірте дихання 10 с. Дихає — покладіть на бік (стабільне положення), стежте. Не дихає — <b>112</b> і серцево-легенева реанімація: 30 натискань у центр грудної клітки (5–6 см, 100–120 на хв), за можливості 2 вдихи, без перерв до приїзду медиків.'],
+  ['💥 Після вибуху','Відійдіть від уламків і будівель, що можуть обвалитися. Не торкайтесь невідомих предметів — повідомте <b>101</b> / <b>102</b>. Допомагайте постраждалим лише коли самі в безпеці. Повідомте рідним, що ви в порядку.'],
+  ['🚒 Пожежа','Пригніться — нижче менше диму. Дихайте через мокру тканину. Перед дверима торкніться їх тильною стороною долоні: гарячі — не відчиняйте. Ліфтом не користуйтесь. Телефон <b>101</b>.'],
+  ['📞 Номери','<b>112</b> — єдиний номер екстрених служб · <b>101</b> — ДСНС · <b>102</b> — поліція · <b>103</b> — швидка · <b>104</b> — газова служба']];
+function openGuide(){
+  const bag = JSON.parse(localStorage.getItem('bag') || '{}');
+  sheet('🩹 Довідник (працює без інтернету)', `<div class="card"><h3>🎒 Тривожна валіза: ${BAG.filter((x,i) => bag[i]).length}/${BAG.length}</h3>
+    ${BAG.map((x,i) => `<label class="row" style="justify-content:flex-start;gap:10px"><input type="checkbox" data-bag="${i}" ${bag[i] ? 'checked' : ''}><span>${x}</span></label>`).join('')}</div>
+    ${GUIDE.map(([h,t]) => `<details class="card"><summary style="font-weight:700;cursor:pointer">${h}</summary><div style="margin-top:6px;line-height:1.45">${t}</div></details>`).join('')}
+    <div class="note">Коротка довідка, не замінює курсу першої допомоги й вказівок рятувальників.</div>`, s => {
+    s.querySelectorAll('[data-bag]').forEach(el => el.onchange = () => { bag[el.dataset.bag] = el.checked; localStorage.setItem('bag', JSON.stringify(bag)); openGuide(); });
+  });
+}
+
+// ---------- 8. settings backup ----------
+function backupJson(){
+  return JSON.stringify({app:'MapAlert', v:1, saved:new Date().toISOString(),
+    common:{name:cfg.name, lat:cfg.lat, lon:cfg.lon, radius:cfg.radius, places:cfg.places || [], friends:(cfg.friends || []).map(f => ({name:f.name, place:f.place, lat:f.lat, lon:f.lon})), shelters:cfg.shelters || []},
+    web:JSON.parse(cfgJson()), bag:JSON.parse(localStorage.getItem('bag') || '{}')}, null, 1);
+}
+async function saveBackup(){
+  const name = 'MapAlert-налаштування-' + new Date().toISOString().slice(0,10) + '.json', txt = backupJson();
+  if (NATIVE && NATIVE.saveFile) return NATIVE.saveFile(name, txt);
+  const file = new File([txt], name, {type:'application/json'});
+  if (navigator.canShare && navigator.canShare({files:[file]})) try { return await navigator.share({files:[file], title:name}); } catch(e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function restoreBackup(file){
+  const rd = new FileReader();
+  rd.onload = () => { try {
+    const d = JSON.parse(rd.result); if (d.app !== 'MapAlert') throw new Error('це не файл Map Alert');
+    if (!confirm('Замінити налаштування на збережені ' + (d.saved || '').slice(0,10) + '?')) return;
+    const keep = {alertOn:cfg.alertOn, myRaion:cfg.myRaion, myOblast:cfg.myOblast};
+    if (d.web) cfg = Object.assign({}, DEF, d.web, keep);
+    else Object.assign(cfg, {name:d.common.name, lat:d.common.lat, lon:d.common.lon, radius:d.common.radius || cfg.radius});   // from the PC
+    if (d.common) { cfg.places = d.common.places || cfg.places || []; cfg.friends = d.common.friends || cfg.friends; cfg.shelters = d.common.shelters || cfg.shelters; }
+    cfg.types = Object.assign({}, DEF.types, cfg.types || {}); cfg.tgKinds = Object.assign({}, DEF.tgKinds, cfg.tgKinds || {}); cfg.sounds = Object.assign({}, DEF.sounds, cfg.sounds || {});
+    if (d.bag) localStorage.setItem('bag', JSON.stringify(d.bag));
+    save(); settingsUI(); poll(); alert('✅ Налаштування відновлено');
+  } catch(e) { alert('Не вдалося відновити: ' + e.message); } };
+  rd.readAsText(file);
+}
+
+// ---------- 9. battery saving ----------
+let batt = null;
+if (navigator.getBattery) navigator.getBattery().then(b => { batt = b; const f = () => schedule(); b.onlevelchange = f; b.onchargingchange = f; schedule(); }).catch(() => {});
+function batterySaving(){
+  if (!cfg.batterySaver) return false;
+  if (NATIVE && NATIVE.diag) { try { const d = JSON.parse(NATIVE.diag()); return !d.charging && d.batPct <= cfg.batteryPct; } catch(e) { return false; } }
+  return !!(batt && !batt.charging && batt.level * 100 <= cfg.batteryPct);
+}
+
 function settingsUI(){
   const S = $('setView');
   const num = (k,l,min,max,step=1) => `<div class="row"><span>${l}</span><input type="number" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${cfg[k]}"></div>`;
   const chk = (k,l) => `<div class="row"><span>${l}</span><input type="checkbox" data-k="${k}" ${cfg[k] ? 'checked' : ''}></div>`;
   const sel = (k,l,opts) => `<div class="row"><span>${l}</span><select data-k="${k}">${Object.entries(opts).map(([v,n]) => `<option value="${v}" ${cfg[k]===v?'selected':''}>${n}</option>`).join('')}</select></div>`;
   S.innerHTML = `
+  <div class="row" style="flex-wrap:wrap;gap:6px;justify-content:flex-start"><button class="btn" id="diagBtn">✅ Перевірка системи</button><button class="btn alt" id="guideBtn">🩹 Довідник</button></div>
   <h2>Місце</h2>
   <div class="row"><span>${cfg.name || 'не вибране'}</span><button class="btn" id="gpsBtn">📍 GPS</button></div>
   <div class="row"><input type="text" id="q" placeholder="Населений пункт" style="max-width:none;flex:1"><button class="btn alt" id="findBtn">Знайти</button></div>
@@ -981,6 +1232,7 @@ function settingsUI(){
   ${st.gpsWarn ? '<div class="note" style="color:#ffb347">⚠ ' + st.gpsWarn + '</div>' : ''}
   ${num('radius','Радіус зони тривоги, км',1,500)}
   ${num('poll','Оновлення кожні, сек',5,120)}
+  ${placesHtml()}
   <h2>Радар</h2>
   ${num('radarRange','Дальність (× радіус), або щипок двома пальцями',0.5,8,0.5)}
   <div class="row"><span>Кола сітки, км</span><input type="text" data-k="rings" value="${cfg.rings}"></div>
@@ -1007,6 +1259,9 @@ function settingsUI(){
   ${chk('sound','Звук увімкнено')}
   ${NATIVE ? chk('ignoreSilent','Звучати навіть у беззвучному режимі') : ''}
   ${chk('vibrate','Вібрація')}
+  <h3>Звук і вібрація за типом загрози</h3>
+  ${chk('vibTypes','Різна вібрація для кожного типу (впізнати не дивлячись)')}
+  ${SGROUPS.map(([g,l]) => `<div class="row"><span>${l}<br><small style="opacity:.7;letter-spacing:1px">${VIBTXT[g]}</small></span><span style="white-space:nowrap"><select data-snd="${g}">${Object.entries(SOUNDS).map(([v,n]) => `<option value="${v}" ${cfg.sounds[g] === v ? 'selected' : ''}>${n}</option>`).join('')}</select> <button class="btn alt" data-tst="${g}">▶</button></span></div>`).join('')}
   ${chk('enterAlert','Попередження: ціль увійшла в зону')}
   ${chk('approach','Попередження: наближення цілі')}
   ${chk('voice','Голос: «Наближення цілі, тип, відстань»')}
@@ -1023,6 +1278,12 @@ function settingsUI(){
   ${num('nightTo','Ніч до (година)',0,23)}
   ${num('nightKm','Вночі попереджати ближче, км',1,100)}
   ${chk('allClear','Сповіщати про відбій тривоги')}
+  <h3>🔋 Економія батареї</h3>
+  ${chk('batterySaver','При низькому заряді оновлювати раз на хвилину (попередження працюють)')}
+  ${num('batteryPct','Низький заряд — нижче, %',5,50,5)}
+  <h3>💾 Копія налаштувань</h3>
+  <div class="note">Місця, друзі, укриття й налаштування — у файл. Перенесіть на новий телефон або ПК. Файл зберігається лише там, де ви вкажете.</div>
+  <div class="row" style="justify-content:flex-start;gap:6px"><button class="btn" id="bkSave">💾 Зберегти у файл</button><button class="btn alt" id="bkLoad">📂 Відновити з файлу</button><input type="file" id="bkFile" accept=".json,application/json" style="display:none"></div>
   ${chk('big','Великий шрифт і кнопки')}
   ${sel('theme','Тема',{dark:'Темна',light:'Світла',contrast:'Контрастна (слабкий зір)'})}
   ${chk('cone','Прогноз: де ціль буде за 5 і 10 хв')}
@@ -1058,7 +1319,7 @@ function settingsUI(){
   <div class="note">Дані: neptun.in.ua. Позиції приблизні (похибка до 10 км), швидкість і час підльоту — оцінка. Не замінює офіційних сигналів тривоги.</div>`;
   S.querySelectorAll('[data-k]').forEach(el => el.onchange = () => {
     const k = el.dataset.k; cfg[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? +el.value : el.value;
-    save(); quickToggles(); if (k === 'compass' && cfg.compass) startCompass(); if (k === 'poll') schedule(); if (k === 'mapStyle' || k === 'privacy' || k === 'offlineMap') { setTiles(); bgKey = ''; } if (k === 'gps') watchGps(); st.alerted.clear(); poll(); });
+    save(); quickToggles(); if (k === 'compass' && cfg.compass) startCompass(); if (k === 'poll' || k === 'batterySaver' || k === 'batteryPct') schedule(); if (k === 'mapStyle' || k === 'privacy' || k === 'offlineMap') { setTiles(); bgKey = ''; } if (k === 'gps') watchGps(); st.alerted.clear(); poll(); });
   S.querySelectorAll('[data-s]').forEach(el => el.onchange = () => { cfg.tgSrc = {...(cfg.tgSrc||{}), [el.dataset.s]: el.checked}; save(); });
   S.querySelectorAll('[data-g]').forEach(el => el.onchange = () => { cfg.tgKinds[el.dataset.g] = el.checked; save(); });
   S.querySelectorAll('[data-t]').forEach(el => el.onchange = () => { cfg.types[el.dataset.t] = el.checked; save(); });
@@ -1068,6 +1329,13 @@ function settingsUI(){
     $('results').querySelectorAll('[data-i]').forEach(el => el.onclick = () => { const r = res[el.dataset.i]; setPlace(r.a, r.g, placeName(r)); cfg.gps = false; save(); settingsUI(); });
   };
   $('gpsBtn').onclick = () => gpsOnce(true);
+  $('diagBtn').onclick = openDiag; $('guideBtn').onclick = openGuide;
+  bindPlaces(S);
+  S.querySelectorAll('[data-snd]').forEach(el => el.onchange = () => { cfg.sounds[el.dataset.snd] = el.value; save(); });
+  S.querySelectorAll('[data-tst]').forEach(el => el.onclick = () => { unlockAudio(); const g = el.dataset.tst, snd = cfg.sounds[g];
+    if (NATIVE && NATIVE.testFeel) NATIVE.testFeel(g, snd); else { playSound(snd); vib(cfg.vibTypes ? VIBS[g] : [300,150,300]); } });
+  $('bkSave').onclick = saveBackup; $('bkLoad').onclick = () => $('bkFile').click();
+  $('bkFile').onchange = e => e.target.files[0] && restoreBackup(e.target.files[0]);
   $('testBtn').onclick = () => { unlockAudio(); beep(2,1400); vib([300,100,300]); NATIVE && NATIVE.speak ? NATIVE.speak('Наближення цілі. Шахед. 20 кілометрів.') : say('Наближення цілі. Шахед. 20 кілометрів.'); };
   if ($('notifBtn')) $('notifBtn').onclick = () => 'Notification' in window && Notification.requestPermission();
   if ($('svc')) $('svc').onchange = e => e.target.checked ? NATIVE.startService() : NATIVE.stopService();
