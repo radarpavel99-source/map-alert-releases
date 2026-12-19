@@ -306,8 +306,8 @@ if (location.hash.startsWith('#f=')) setTimeout(() => { addFriendCode(location.h
 function extrasHtml(){
   const n = nearestShelter();
   return `<div class="card"><h3>📲 Поділитися програмою</h3>
-    <div class="note">${NATIVE && NATIVE.shareApk ? 'Надішле файл програми (APK) через Telegram, Viber, Bluetooth, Quick Share… Друг відкриє файл і встановить. Ваші налаштування й друзі у файл не потрапляють.' : 'Надішле посилання на сторінку завантаження (Android, ПК, iPhone).'}</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap">${NATIVE && NATIVE.shareApk ? '<button class="btn" id="apkShare">📦 Надіслати файл APK</button>' : ''}<button class="btn alt" id="linkShare">🔗 Посилання</button></div></div>
+    <div class="note">${NATIVE && NATIVE.shareApk ? 'Надішле файл програми для телефона (APK) або для компʼютера (Windows) через Telegram, Viber, Bluetooth, Quick Share… Друг відкриє файл і встановить. Ваші налаштування й друзі у файл не потрапляють.' : 'Надішле посилання на сторінку завантаження (Android, ПК, iPhone).'}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${NATIVE && NATIVE.shareApk ? '<button class="btn" id="apkShare">📱 Файл для Android</button>' : ''}${NATIVE && NATIVE.sharePc ? '<button class="btn" id="pcShare">💻 Файл для ПК</button>' : ''}<button class="btn alt" id="linkShare">🔗 Посилання</button></div></div>
   <div class="card"><h3>📍 Поділитися моїм місцем</h3>
     <div class="note">Друг натисне посилання — і ви зʼявитесь у нього на радарі. Місце оновлюється лише коли ви поділитесь знову. Координати йдуть тільки в месенджер, який ви виберете.</div>
     <div class="fr-add"><input id="myName" placeholder="Як вас підписати (імʼя)" value="${esc(cfg.myName || '')}"></div>
@@ -329,6 +329,7 @@ function extrasHtml(){
 }
 function bindExtras(){
   if ($('apkShare')) $('apkShare').onclick = () => NATIVE.shareApk();
+  if ($('pcShare')) $('pcShare').onclick = () => NATIVE.sharePc();
   $('linkShare').onclick = () => shareText('Map Alert — радар повітряних цілей. Завантажити (Android, ПК, iPhone):\nhttps://github.com/radarpavel99-source/map-alert-releases/releases/latest');
   $('myName').onchange = () => { cfg.myName = $('myName').value.trim(); save(); };
   const shareMe = exact => { if (cfg.lat == null) return alert('Спочатку вкажіть своє місце'); cfg.myName = $('myName').value.trim(); save();
