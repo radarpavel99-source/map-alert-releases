@@ -130,7 +130,7 @@ const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   radarRange:2, rings:'5,10,15,20,25,30', ringStep:10, sweep:'dashed', labels:true, bg:'dark', names:true, courseKm:30,
   mapStyle:'dark', mapRange:3,
   privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
-  quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true,
+  quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true,
   redNight:false, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
   places:[], sounds:{ballistic:'siren',missile:'siren',uav:'beep',near:'siren',clear:'chime'}, vibTypes:true, batterySaver:true, batteryPct:15, shelterSince:0,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
@@ -782,11 +782,13 @@ function quickToggles(){   // sound / voice / vibration on/off right on the rada
   Q.innerHTML = [['sound','🔔 Звук'],['voice','🗣 Голос'],['vibrate','📳 Вібрація']].map(([k,l]) =>
     `<button data-q="${k}" class="${cfg[k] ? 'on' : ''}">${l} ${cfg[k] ? 'увімк' : 'вимк'}</button>`).join('') + `<button id="shBtn" style="background:${cfg.shelterSince ? '#1e5fa8' : '#14532d'};color:#fff">${cfg.shelterSince ? '🛡 ' + fmtHMS(Date.now() - cfg.shelterSince) + ' вийшов' : '🛡 Я в укритті'}</button>` +
     (cfg.quickSay ? '<button id="saySt" style="background:#1e3a8a;color:#fff">🗣 Що поруч?</button>' : '') +
+    (NATIVE && NATIVE.openApp && cfg.extApps ? '<button class="xapp" data-app="eppo" style="background:#0b4a8b;color:#fff">🛡 єППО</button><button class="xapp" data-app="fluger" style="background:#0b4a8b;color:#fff">🧭 Флюгер</button>' : '') +
     '<button id="sosBtn" style="background:#8b0000;color:#fff">🆘 Повідомити</button>' + (cfg.sosNumbers ? '<button id="smsBtn" style="background:#8b0000;color:#fff">📩 SOS-SMS</button>' : '') + (st.saving ? '<span class="chip o">🔋 Економний режим: оновлення раз на хвилину</span>' : '') + placesChips();
   $('sosBtn').onclick = () => shareText('Я в укритті 🛡 Зі мною все добре.');
   $('shBtn').onclick = shelterToggle;
   if ($('saySt')) $('saySt').onclick = () => { unlockAudio(); sayStatus(); };
   if ($('smsBtn')) $('smsBtn').onclick = sosSms;
+  Q.querySelectorAll('.xapp').forEach(b => b.onclick = () => NATIVE.openApp(b.dataset.app));
   if (st.focus) { Q.insertAdjacentHTML('afterbegin', `<button id="focusOff" style="background:#1e5fa8;color:#fff;flex-basis:100%">👤 Радар: ${esc(st.focus.name)} — ✕ повернутись до себе</button>`);
     $('focusOff').onclick = () => { st.focus = null; quickToggles(); renderAll(); drawRadar(); }; }
   Q.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { cfg[b.dataset.q] = !cfg[b.dataset.q]; save(); quickToggles();
@@ -1433,7 +1435,7 @@ function settingsUI(){
   <div class="row"><span>Текст</span><input type="text" data-k="sosText" value="${esc(cfg.sosText || '')}" style="max-width:55%"></div>
   ${chk('sosCoords','Додавати мої координати в SMS')}
   <div class="note">Відкриється програма SMS з готовим текстом — ви самі натискаєте «Надіслати». Номери зберігаються лише на цьому пристрої.</div>
-  ${NATIVE ? chk('appShortcuts','📌 Ярлики при довгому натисканні на іконку') + chk('widgetRadar','🖼 Міні-радар у віджеті') : ''}
+  ${NATIVE ? chk('appShortcuts','📌 Ярлики при довгому натисканні на іконку') + chk('widgetRadar','🖼 Міні-радар у віджеті') + chk('extApps','📲 Кнопки «єППО» і «Флюгер» на радарі (відкривають ці програми)') : ''}
   ${chk('redNight','🌙 Червона тема вночі (години нічного режиму)')}
   ${sel('driver','🚗 Режим «Водій»',{off:'Вимкнено',auto:'Сам, коли їду (GPS > 25 км/г)',on:'Увімкнено'})}
   ${cfg.driver === 'auto' && !cfg.gps ? '<div class="note" style="color:#ffb347">Для автоматичного режиму увімкніть «Стежити за GPS».</div>' : ''}
