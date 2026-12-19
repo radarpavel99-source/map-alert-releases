@@ -986,7 +986,7 @@ function settingsUI(){
   ${NATIVE ? `<h2>Android</h2><div class="row"><span>Фонова служба (сповіщення при закритій програмі)</span><input type="checkbox" id="svc" ${NATIVE.serviceRunning && NATIVE.serviceRunning() ? 'checked' : ''}></div>
     <div class="row"><button class="btn alt" id="batBtn">🔋 Вимкнути оптимізацію батареї</button></div>` : ''}
   ${NATIVE && NATIVE.checkUpdate ? `<h2>Оновлення</h2><div class="row"><span>Версія ${NATIVE.version()}</span><button class="btn" id="updBtn">⟳ Перевірити оновлення</button></div>
-    <div class="note">Програма сама перевіряє GitHub і пропонує оновитися, коли зʼявляється нова збірка.</div>` : ''}
+    <div class="note">Програма сама перевіряє GitHub (при запуску й кожні 2 год у фоні) і встановлює нову версію автоматично.</div>` : ''}
   <div class="note">Дані: neptun.in.ua. Позиції приблизні (похибка до 10 км), швидкість і час підльоту — оцінка. Не замінює офіційних сигналів тривоги.</div>`;
   S.querySelectorAll('[data-k]').forEach(el => el.onchange = () => {
     const k = el.dataset.k; cfg[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? +el.value : el.value;
