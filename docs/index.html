@@ -305,7 +305,10 @@ window.addFriendCode = addFriendCode;
 if (location.hash.startsWith('#f=')) setTimeout(() => { addFriendCode(location.hash); history.replaceState(null, '', location.pathname); }, 800);
 function extrasHtml(){
   const n = nearestShelter();
-  return `<div class="card"><h3>📍 Поділитися моїм місцем</h3>
+  return `<div class="card"><h3>📲 Поділитися програмою</h3>
+    <div class="note">${NATIVE && NATIVE.shareApk ? 'Надішле файл програми (APK) через Telegram, Viber, Bluetooth, Quick Share… Друг відкриє файл і встановить. Ваші налаштування й друзі у файл не потрапляють.' : 'Надішле посилання на сторінку завантаження (Android, ПК, iPhone).'}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${NATIVE && NATIVE.shareApk ? '<button class="btn" id="apkShare">📦 Надіслати файл APK</button>' : ''}<button class="btn alt" id="linkShare">🔗 Посилання</button></div></div>
+  <div class="card"><h3>📍 Поділитися моїм місцем</h3>
     <div class="note">Друг натисне посилання — і ви зʼявитесь у нього на радарі. Місце оновлюється лише коли ви поділитесь знову. Координати йдуть тільки в месенджер, який ви виберете.</div>
     <div class="fr-add"><input id="myName" placeholder="Як вас підписати (імʼя)" value="${esc(cfg.myName || '')}"></div>
     <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="shExact">📍 Точне місце</button><button class="btn" id="shApprox">🏘 Приблизно (~1 км)</button></div>
@@ -325,6 +328,8 @@ function extrasHtml(){
     <textarea id="bkTxt" style="display:none;width:100%;height:90px;margin-top:6px;background:#0b2414;color:#dfe;border:1px solid #2a5;border-radius:8px"></textarea></div>`;
 }
 function bindExtras(){
+  if ($('apkShare')) $('apkShare').onclick = () => NATIVE.shareApk();
+  $('linkShare').onclick = () => shareText('Map Alert — радар повітряних цілей. Завантажити (Android, ПК, iPhone):\nhttps://github.com/radarpavel99-source/map-alert-releases/releases/latest');
   $('myName').onchange = () => { cfg.myName = $('myName').value.trim(); save(); };
   const shareMe = exact => { if (cfg.lat == null) return alert('Спочатку вкажіть своє місце'); cfg.myName = $('myName').value.trim(); save();
     shareText(`📍 ${cfg.myName || 'Я'} — моє місце в Map Alert. Натисніть, щоб додати на радар:\n${SHARE_URL}#f=${placeCode(exact)}`); };
