@@ -113,7 +113,7 @@ const TYPICAL_KMH = {jet:500, uav:170, fpv:90, missile:800, cruise:800, ballisti
 const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   radarRange:2, rings:'5,10,15,20,25,30', ringStep:10, sweep:'dashed', labels:true, bg:'dark', names:true, courseKm:30,
   mapStyle:'dark', mapRange:3,
-  privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:false,uav:false,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
+  privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem('cfg') || '{}'));
 cfg.types = Object.assign({}, DEF.types, cfg.types || {});
@@ -123,6 +123,7 @@ if (!cfg.mapBgSet) { cfg.mapBgSet = true; if (cfg.bg === 'classic') { cfg.bg = '
 if (!cfg.compassSet) { cfg.compassSet = true; cfg.compass = true; }  // one-time: turn compass mode on
 if (!cfg.trackStyleSet) { cfg.trackStyleSet = true; cfg.trackStyle = 'times'; }  // one-time: routes with start/end time
 cfg.tgKinds = Object.assign({}, DEF.tgKinds, cfg.tgKinds || {});
+if (!cfg.tgKindsV2) { cfg.tgKindsV2 = true; Object.assign(cfg.tgKinds, {strat:true, ballistic:true, cruise:true, launch:true, uav:true, jet:true}); cfg.tgLocalOnly = true; }  // one-time: missiles always, drones only in my zone
 const st = {zl:{}, zs:{}, zone:0, all:[], near:[], updated:null, error:null, hist:{}, lastD:{}, alerted:new Set(), said:{}, sel:null, autoSeen:new Set()};
 
 const cfgJson = () => JSON.stringify(cfg, (k, v) => (k === 'threats' || k === 'area') ? undefined : v);   // live friend data is not saved
@@ -951,7 +952,7 @@ function renderAllCore(){
   $('table').innerHTML = inr.length ? `<div class="hd">${nb('  ' + 'Тип'.padEnd(10) + 'Відст.'.padStart(8) + 'Швидк.'.padStart(11) + 'Підліт'.padStart(12))}</div>` + inr.slice(0,12).map(t =>
     `<div>${nb(`${t.d <= cfg.radius ? '⚠' : '·'} ${(t.title||'').slice(0,10).padEnd(10)} ${(t.d.toFixed(0)+' км').padStart(7)} ${fmtSpeed(t).padStart(10)} ${fmtEta(t).padStart(12)}`)}</div>`).join('') : '';
   let tg = []; try { tg = NATIVE && NATIVE.tgFeed ? JSON.parse(NATIVE.tgFeed()).filter(m => m.on !== false) : []; } catch(e) {}
-  const tgHtml = !cfg.tgOn ? '' : NATIVE ? (tg.length ? '<div class="note" style="color:#7CFC9A;font-weight:700">ПОВІТРЯНІ СИЛИ (t.me/kpszsu)</div>' + tg.filter(m => cfg.tgKinds[m.kind]).slice(0,15).map(m =>
+  const tgHtml = !cfg.tgOn ? '' : NATIVE ? (tg.length ? '<div class="note" style="color:#7CFC9A;font-weight:700">ПОВІТРЯНІ СИЛИ (t.me/kpszsu)</div>' + tg.filter(m => cfg.tgKinds[m.kind] && (m.national || m.local || m.kind === 'info')).slice(0,15).map(m =>
       `<div class="card" style="${m.national ? 'border-color:#d62828;background:#2a0d0d' : m.local ? 'border-color:#ffd60a' : ''}"><small>${new Date(m.time).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})} · ${m.icon} ${m.label}${m.src ? ' · ' + m.src : ''}</small><div>${m.text.replace(/[<>&]/g, c => ({"<":"&lt;",">":"&gt;","&":"&amp;"})[c])}</div></div>`).join('')
       : '<div class="note">Повідомлення каналів моніторингу завантажуються…</div>')
     : '<div class="note">Повідомлення Повітряних сил (пуски, балістика, крилаті ракети) доступні в Android-програмі та програмі для ПК.</div>';
@@ -1042,11 +1043,12 @@ function settingsUI(){
   ${[['kpszsu','Повітряні сили'],['kudy_letyt','Ринда моніторить'],['raketa_trevoga','Чому тривога'],['monitor_ukr','Monitor'],['eRadarrua','єРадар'],['vanek_nikolaev','Николаевский Ванек']].map(([k,l]) =>
     `<div class="row"><span>📡 ${l}</span><input type="checkbox" data-s="${k}" ${(cfg.tgSrc||{})[k] !== false ? 'checked' : ''}></div>`).join('')}
   ${chk('tgVoice','Озвучувати повідомлення')}
-  <div class="note">Показувати й попереджати про:</div>
-  ${[['ballistic','☄ Балістика'],['cruise','🚀 Крилаті ракети'],['launch','🚀 Пуски ракет'],['mig','✈ МіГ-31К / Кинджал'],['explosion','💥 Вибухи (регіон.)'],['kab','💣 КАБи (регіон.)'],['jet','🏍 Реактивні БпЛА (регіон.)'],['uav','🛩 БпЛА (регіон.)'],['info','ℹ Інші повідомлення']]
+  <div class="note"><b>Завжди</b> (по всій Україні):</div>
+  ${[['strat','✈ Зліт Ту-95 / Ту-160 / Ту-22'],['ballistic','☄ Пуски балістики'],['cruise','🚀 Крилаті ракети (Х-101, Калібр…)'],['launch','🚀 Пуски ракет'],['mig','✈ МіГ-31К / Кинджал']]
      .map(([k,l]) => `<div class="row"><span>${l}</span><input type="checkbox" data-g="${k}" ${cfg.tgKinds[k] ? 'checked' : ''}></div>`).join('')}
-  ${chk('tgLocalOnly','Регіональні — лише якщо згадано мій регіон')}
-  <div class="note">Регіон визначається з назви населеного пункту.</div>
+  <div class="note"><b>Лише в моїй зоні</b> (згадано населений пункт у радіусі ${cfg.radius} км):</div>
+  ${[['uav','🛩 БпЛА / шахеди'],['jet','🏍 Реактивні БпЛА'],['kab','💣 КАБи'],['explosion','💥 Вибухи'],['info','ℹ Інші повідомлення']]
+     .map(([k,l]) => `<div class="row"><span>${l}</span><input type="checkbox" data-g="${k}" ${cfg.tgKinds[k] ? 'checked' : ''}></div>`).join('')}
   <h2>Цілі для попереджень</h2>
   ${Object.keys(DEF.types).map(k => `<div class="row"><span>${TYPE_NAMES[k]}</span><input type="checkbox" data-t="${k}" ${cfg.types[k] ? 'checked' : ''}></div>`).join('')}
   ${NATIVE ? `<h2>Android</h2><div class="row"><span>Фонова служба (сповіщення при закритій програмі)</span><input type="checkbox" id="svc" ${NATIVE.serviceRunning && NATIVE.serviceRunning() ? 'checked' : ''}></div>
