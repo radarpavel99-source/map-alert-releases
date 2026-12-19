@@ -44,7 +44,7 @@ nav button.on{color:#fff}
 .fr-add{display:flex;gap:6px;margin:8px 10px}.fr-add input{flex:1;min-width:0;padding:8px;border-radius:8px;border:1px solid #2a5;background:#0b2414;color:#dfe}
 #trkBar{position:absolute;top:8px;left:8px;right:8px;z-index:1000;display:flex;gap:6px;justify-content:center}
 #trkBar button{background:#0b2414e6;color:#cfe;border:1px solid #2a5;border-radius:16px;padding:6px 10px;font-size:12px}#trkBar button.on{background:#1f7a3a;color:#fff}
-#qt{display:flex;gap:6px;justify-content:center;margin:6px 10px 0}#qt button{flex:1;background:#0b2414;color:#9ab;border:1px solid #234;border-radius:10px;padding:7px 4px;font-size:13px}#qt button.on{background:#1f7a3a;color:#fff;border-color:#2a5}
+#qt{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 10px 0}#qt button{flex:1;background:#0b2414;color:#9ab;border:1px solid #234;border-radius:10px;padding:7px 4px;font-size:13px}#qt button.on{background:#1f7a3a;color:#fff;border-color:#2a5}
 .card h3{margin:0 0 4px;font-size:15px}
 .card small{color:#9bb}
 .set h2{font-size:14px;color:var(--g);margin:18px 12px 6px;text-transform:uppercase;letter-spacing:.5px}
@@ -345,11 +345,11 @@ function renderFriends(){
   const lvl = l => l === 'red' ? ['ТРИВОГА','#b00020'] : l === 'yellow' ? ['загроза','#b8860b'] : ['спокійно','#1f6b3a'];
   const cards = cfg.friends.map((f,i) => { const [txt,bg] = lvl(f.area && f.area.level), th = f.threats || [], n = th[0];
     const near = n && n.d <= cfg.friendNearKm;
-    return `<div class="card ${near ? 'near' : ''}"><h3>👤 ${esc(f.name)} <span class="fr-st" style="background:${bg}">${txt}</span></h3>
+    return `<div class="card ${near ? 'near' : ''}" data-focus="${i}" style="cursor:pointer"><h3>👤 ${esc(f.name)} <span class="fr-st" style="background:${bg}">${txt}</span></h3>
       <div>📍 ${esc(f.place)}${f.area && f.area.raion && !f.place.includes(f.area.raion) ? ` · ${esc(f.area.raion)}` : ''}</div>
       <div>${th.length ? `Цілей у ${cfg.friendKm} км: <b>${th.length}</b> · найближча: <b style="color:${tcol(n.t)==='#000000'?'#ddd':tcol(n.t)}">${tname(n.t)}</b> ${n.d.toFixed(0)} км ${dirName(brg(f.lat,f.lon,n.t.lat,n.t.lon))}` : `Цілей у ${cfg.friendKm} км немає`}</div>
       ${th.slice(1,4).map(x => `<div style="opacity:.8;font-size:13px">· ${tname(x.t)} ${x.d.toFixed(0)} км ${dirName(brg(f.lat,f.lon,x.t.lat,x.t.lon))}</div>`).join('')}
-      <div style="margin-top:6px"><button class="btn" data-map="${i}">На карті</button> <button class="btn" style="background:#5a1f1f" data-del="${i}">Видалити</button></div></div>`; }).join('');
+      <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn" data-rad="${i}">◎ Радар</button><button class="btn" data-map="${i}">На карті</button><button class="btn alt" data-ren="${i}">✏ Імʼя</button><button class="btn" style="background:#5a1f1f" data-del="${i}">Видалити</button></div></div>`; }).join('');
   if (!$('frName')) {   // build the form once: live data refreshes must not wipe what is being typed
     V.innerHTML = `<div class="card"><h3>Додати друга або своє місце</h3>
     <div class="fr-add"><input id="frName" placeholder="Імʼя"></div>
@@ -364,6 +364,11 @@ function renderFriends(){
   $('frCards').innerHTML = (cards || '<div class="card">Друзів ще немає. Сюди ж можна додати свої місця: «Дім», «Робота», «Дача».</div>') + extrasHtml();
   bindExtras();
   V.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (confirm('Видалити ' + cfg.friends[b.dataset.del].name + '?')) { cfg.friends.splice(b.dataset.del, 1); save(); renderFriends(); } });
+  const focus = i => { const f = cfg.friends[i]; st.focus = {lat: f.lat, lon: f.lon, name: f.name}; quickToggles(); show('radarView'); renderAll(); drawRadar(); };
+  V.querySelectorAll('[data-focus]').forEach(c => c.onclick = e => { if (!e.target.closest('button')) focus(c.dataset.focus); });
+  V.querySelectorAll('[data-rad]').forEach(b => b.onclick = () => focus(b.dataset.rad));
+  V.querySelectorAll('[data-ren]').forEach(b => b.onclick = () => { const f = cfg.friends[b.dataset.ren], n = prompt('Нове імʼя', f.name);
+    if (n && n.trim()) { f.name = n.trim().slice(0, 40); save(); renderFriends(); } });
   V.querySelectorAll('[data-map]').forEach(b => b.onclick = () => { const f = cfg.friends[b.dataset.map]; show('mapView'); setTimeout(() => map.setView([f.lat, f.lon], 10), 120); });
 }
 function withRaion(res){   // same-name villages: add the district and sort by oblast, district
@@ -581,7 +586,17 @@ async function buildBg(size, rng){
   }
   return c;
 }
-function drawRadar(){
+// radar centred on a friend's point: the same drawing with that point as the centre; distances recomputed
+function withFocus(fn){
+  const F = st.focus; if (!F || cfg.lat == null) return fn();
+  const keep = [cfg.lat, cfg.lon, cfg.name], ds = st.all.map(t => [t.d, t.eta]), tm = tgMarks.map(k => k.d);
+  cfg.lat = F.lat; cfg.lon = F.lon; cfg.name = '👤 ' + F.name;
+  st.all.forEach(t => { t.d = dist(F.lat, F.lon, t.lat, t.lon); t.eta = null; });   // arrival time is only known for your own point
+  tgMarks.forEach(k => k.d = dist(F.lat, F.lon, k.lat, k.lon));
+  try { return fn(); } finally { [cfg.lat, cfg.lon, cfg.name] = keep; st.all.forEach((t,i) => [t.d, t.eta] = ds[i]); tgMarks.forEach((k,i) => k.d = tm[i]); }
+}
+function drawRadar(){ return withFocus(drawRadarCore); }
+function drawRadarCore(){
   const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   if (!W || !H) return;
   if (cv.width !== W*dpr || cv.height !== H*dpr) { cv.width = W*dpr; cv.height = H*dpr; }
@@ -731,6 +746,8 @@ function quickToggles(){   // sound / voice / vibration on/off right on the rada
   Q.innerHTML = [['sound','🔔 Звук'],['voice','🗣 Голос'],['vibrate','📳 Вібрація']].map(([k,l]) =>
     `<button data-q="${k}" class="${cfg[k] ? 'on' : ''}">${l} ${cfg[k] ? 'увімк' : 'вимк'}</button>`).join('') + '<button id="sosBtn" style="background:#8b0000;color:#fff">🆘 Я в укритті</button>';
   $('sosBtn').onclick = () => shareText('Я в укритті 🛡 Зі мною все добре.');
+  if (st.focus) { Q.insertAdjacentHTML('afterbegin', `<button id="focusOff" style="background:#1e5fa8;color:#fff;flex-basis:100%">👤 Радар: ${esc(st.focus.name)} — ✕ повернутись до себе</button>`);
+    $('focusOff').onclick = () => { st.focus = null; quickToggles(); renderAll(); drawRadar(); }; }
   Q.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { cfg[b.dataset.q] = !cfg[b.dataset.q]; save(); quickToggles();
     if (!cfg.sound || !cfg.voice) try { speechSynthesis.cancel(); } catch(e) {} });
 }
@@ -910,7 +927,8 @@ function drawMap(){
 }
 
 // ---------- list / header / panel ----------
-function renderAll(){
+function renderAll(){ return withFocus(renderAllCore); }
+function renderAllCore(){
   $('dot').style.background = st.error ? '#777' : (st.near.length || st.zone === 2) ? '#d62828' : st.zone === 1 ? '#ff9f1c' : '#2e8b57';
   $('place').textContent = cfg.name ? `${cfg.name} · ${cfg.radius} км` : 'Місце не вибране';
   $('upd').textContent = st.gpsWarn ? '⚠ РЕБ' : st.error ? 'немає звʼязку' : st.updated ? st.updated.toLocaleTimeString('uk-UA') : '';
