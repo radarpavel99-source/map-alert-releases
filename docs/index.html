@@ -86,6 +86,7 @@ body.monitor nav,body.monitor header,body.monitor #qt,body.monitor #table,body.m
 #setTabs button.on{background:#22c55e;color:#04140a;font-weight:700;border-color:#22c55e}
 #cdn{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 56px);z-index:3200;background:#b00020;color:#fff;border-radius:14px;padding:6px 12px;font-size:30px;text-align:center;display:none;box-shadow:0 4px 18px #0008}
 #cdn small{display:block;font-size:11px;opacity:.85}
+body.dim #cv,body.dim .leaflet-container{filter:brightness(.55)}
 #kid{position:fixed;inset:0;z-index:3900;display:none;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-size:44px;font-weight:900;text-align:center;line-height:1.15;user-select:none}
 #kid small{font-size:13px;font-weight:400;opacity:.7;margin-top:40px}
 #offl{position:fixed;left:0;right:0;top:0;z-index:3700;background:#6b21a8;color:#fff;font-weight:700;text-align:center;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;display:none}
@@ -138,7 +139,7 @@ const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   radarRange:2, rings:'5,10,15,20,25,30', ringStep:10, sweep:'dashed', labels:true, bg:'dark', names:true, courseKm:30,
   mapStyle:'dark', mapRange:3,
   privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
-  quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:true, overlayKm:50, ovRadar:true, ovRadarKm:15, ovRadarSize:95, mapAll:true, zoneRadar:true, radarCounts:true, groups:true, whereTo:true, turnAlert:true, pauseUntil:0, citySwipe:true, dirVib:false, voiceBtn:true, evLog:true, overlayAlpha:95,
+  quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:true, overlayKm:50, ovRadar:true, ovRadarKm:15, ovRadarSize:95, mapAll:true, zoneRadar:true, radarCounts:true, hourly:true, records:true, oblastBorders:true, oblastNames:true, raionCount:true, threatSector:true, fastNear:true, fastKm:30, noDup:true, autoDim:true, trip:false, tripKm:20, groups:true, whereTo:true, turnAlert:true, pauseUntil:0, citySwipe:true, dirVib:false, voiceBtn:true, evLog:true, overlayAlpha:95,
   redNight:false, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
   places:[], sounds:{ballistic:'siren',missile:'siren',uav:'beep',near:'siren',clear:'chime'}, vibTypes:true, batterySaver:true, batteryPct:15, shelterSince:0,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
@@ -198,6 +199,7 @@ async function pollAlerts(){
     if (cfg.lat != null && AREAS.raions) { const on = !!areaAt(cfg.lat, cfg.lon).level;   // remember when the alert at my place began
       const me = areaAt(cfg.lat, cfg.lon); cfg.myRaion = me.rkey || ''; cfg.myOblast = me.okey || '';   // the background service checks these keys
       if (on && !cfg.alertOn) { cfg.alertStart = Date.now(); }
+      if (!on && cfg.alertOn && cfg.alertStart) alertLogAdd(cfg.alertStart, Date.now());
       if (!on && cfg.alertOn && cfg.allClear) {   // all clear
         const sh = cfg.shelterSince ? `\n🛡 Можна виходити з укриття (ви там ${fmtHMS(Date.now() - cfg.shelterSince)})` : '';
         banner('✅ ВІДБІЙ ТРИВОГИ\n' + (me.raion || cfg.name || '') + sh, '#1f6b3a'); notify('Відбій тривоги', (me.raion || cfg.name || '') + sh); signal('clear');
@@ -440,7 +442,7 @@ function tracksFrom(){   // start time for the chosen period
 }
 let timer = null;
 function schedule(){ clearInterval(timer); st.saving = typeof batterySaving === 'function' && batterySaving();   // low battery: once a minute
-  timer = setInterval(poll, (st.saving ? Math.max(60, +cfg.poll) : Math.max(5, +cfg.poll)) * 1000); }
+  timer = setInterval(poll, (st.fast ? 5 : st.saving ? Math.max(60, +cfg.poll) : Math.max(5, +cfg.poll)) * 1000); }
 
 // ---------- alerts ----------
 let audio = null;
@@ -735,6 +737,7 @@ function drawRadarCore(){
     ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(k.icon, x, y+5);
     ctx.fillStyle = '#d9b3ff'; ctx.font = '10px sans-serif'; ctx.fillText(`${k.place} · ${Math.round(k.age)} хв`, x, y+18); ctx.globalAlpha = 1; }
   drawHeat(ctx, C, sc);
+  drawBorders(ctx, C, R, rng); drawSector(ctx, C, R, rng);
   drawCounts(ctx, W, H);
   drawTrails(ctx, C, sc);
   // targets
@@ -888,6 +891,7 @@ function tgTargets(){
       const key = p[0] + m.kind; if (seen.has(key)) continue; seen.add(key);
       tgMarks.push({lat: p[1], lon: p[2], place: p[0], kind: m.kind, icon: m.icon, label: m.label, src: m.src || '', age, text: line.slice(0, 120),
         d: cfg.lat != null ? dist(cfg.lat, cfg.lon, p[1], p[2]) : 9e9});
+      if (cfg.noDup && st.all.some(t => dist(t.lat, t.lon, p[1], p[2]) < 15 && (m.kind === 'uav' ? t.type === 'uav' : t.type !== 'uav'))) tgMarks.pop();   // the same target is already on the radar
     }
   }
   return tgMarks;
@@ -1043,7 +1047,7 @@ function renderAllCore(){
       `<div class="card" style="${m.national ? 'border-color:#d62828;background:#2a0d0d' : m.local ? 'border-color:#ffd60a' : ''}"><small>${new Date(m.time).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})} · ${m.icon} ${m.label}${m.src ? ' · ' + m.src : ''}</small><div>${m.text.replace(/[<>&]/g, c => ({"<":"&lt;",">":"&gt;","&":"&amp;"})[c])}</div></div>`).join('')
       : '<div class="note">Повідомлення каналів моніторингу завантажуються…</div>')
     : '<div class="note">Повідомлення Повітряних сил (пуски, балістика, крилаті ракети) доступні в Android-програмі та програмі для ПК.</div>';
-  $('listView').innerHTML = (placesChips() ? `<div class="card"><h3>📍 Мої місця</h3>${placesChips()}</div>` : '') + groupsHtml() + statsHtml() + calHtml() + shelterLogHtml() + evLogHtml() + tgHtml + (st.all.length ? st.all.slice(0,80).map(t => `<div class="card ${t.d <= cfg.radius ? 'near' : ''}" data-id="${t.id}">
+  $('listView').innerHTML = (placesChips() ? `<div class="card"><h3>📍 Мої місця</h3>${placesChips()}</div>` : '') + groupsHtml() + hourlyHtml() + statsHtml() + calHtml() + shelterLogHtml() + evLogHtml() + tgHtml + (st.all.length ? st.all.slice(0,80).map(t => `<div class="card ${t.d <= cfg.radius ? 'near' : ''}" data-id="${t.id}">
       <h3 style="color:${tcolTxt(t)}">${tname(t)} — ${isFinite(t.d) ? t.d.toFixed(0) + ' км' : ''}</h3>
       <div>${fmtSpeed(t)} · ${fmtEta(t)}${t.heading != null ? ' · курс ' + Math.round(t.heading) + '°' : ''}${whereTxt(t) ? `<b style="color:#ffd60a">${whereTxt(t)}</b>` : ''}</div>
       <small>${[t.locality, t.region].filter(Boolean).join(', ')}</small>${confirmTxt(t) ? `<div style="font-size:12px;color:${confirmCount(t).size > 1 ? '#7CFC9A' : '#9aa'}">${confirmTxt(t)}</div>` : ''}</div>`).join('')
@@ -1703,12 +1707,15 @@ function targetOblast(t){
   if (st.obCache[k] == null) st.obCache[k] = AREAS.oblasts ? (areaAt(t.lat, t.lon).okey || '') : '';
   return st.obCache[k];
 }
+function targetRaion(t){ st.rnCache = st.rnCache || {}; const k = t.id + '|' + t.lat.toFixed(2) + t.lon.toFixed(2);
+  if (st.rnCache[k] == null) st.rnCache[k] = AREAS.raions ? (areaAt(t.lat, t.lon).rkey || '') : ''; return st.rnCache[k]; }
 function targetCounts(){
   const all = {}, mine = {}, me = cfg.lat != null && AREAS.oblasts ? areaAt(cfg.lat, cfg.lon) : {};
-  let na = 0, nm = 0;
+  let na = 0, nm = 0, nr = 0;
   for (const t of st.all) { const g = cntGroup(t); all[g] = (all[g] || 0) + 1; na++;
-    if (me.okey && targetOblast(t) === me.okey) { mine[g] = (mine[g] || 0) + 1; nm++; } }
-  return {all, mine, na, nm, ob: (me.oblast || '').replace(' область', '')};
+    if (me.okey && targetOblast(t) === me.okey) { mine[g] = (mine[g] || 0) + 1; nm++;
+      if (me.rkey && targetRaion(t) === me.rkey) nr++; } }
+  return {all, mine, na, nm, nr, rn: (me.raion || ''), ob: (me.oblast || '').replace(' область', '')};
 }
 function drawCounts(ctx, W, H){
   if (!cfg.radarCounts) return;
@@ -1722,7 +1729,98 @@ function drawCounts(ctx, W, H){
   };
   box(6, 'left', '🇺🇦 Україна', c.na, c.all);
   box(W - 6, 'right', '📍 ' + (c.ob || 'Моя область'), c.nm, c.mine);
+  if (cfg.raionCount && c.rn) { ctx.save(); ctx.textAlign = 'right'; ctx.shadowColor = '#000'; ctx.shadowBlur = 4; ctx.font = 'bold 12px sans-serif';
+    ctx.fillStyle = c.nr ? '#ff6b6b' : '#7CFC9A'; ctx.fillText(`🏘 ${c.rn.replace(' район', ' р-н')}: ${c.nr}`, W - 6, H - 10); ctx.restore(); }
 }
+// ---------- extras 6: hourly chart, records, oblast borders, raion count, threat sector, fast updates, weekly report, no duplicates, auto dim, trip mode ----------
+function statsRecord(){   // once a minute: max targets per hour, max per day (only on this device)
+  if (!cfg.hourly) return; const c = targetCounts(), now = new Date(), hk = now.toISOString().slice(0, 13), dk = now.toISOString().slice(0, 10);
+  const h = JSON.parse(localStorage.getItem('hourly') || '{}'); const o = h[hk] || [0, 0, 0];
+  h[hk] = [Math.max(o[0], c.na), Math.max(o[1], c.nm), Math.max(o[2] || 0, c.nr || 0)];
+  Object.keys(h).sort().slice(0, -72).forEach(k => delete h[k]); localStorage.setItem('hourly', JSON.stringify(h));
+  const d = JSON.parse(localStorage.getItem('daily') || '{}'); const od = d[dk] || [0, 0];
+  d[dk] = [Math.max(od[0], c.na), Math.max(od[1], c.nm)]; Object.keys(d).sort().slice(0, -62).forEach(k => delete d[k]); localStorage.setItem('daily', JSON.stringify(d));
+  if (cfg.records && d[dk][0] >= 10 && localStorage.getItem('recDay') !== dk) {
+    const prev = Object.entries(d).filter(([k]) => k !== dk && k >= new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10)).map(([, v]) => v[0]);
+    if (prev.length >= 5 && d[dk][0] > Math.max(...prev)) { localStorage.setItem('recDay', dk); banner(`🏆 Рекорд за місяць: ${d[dk][0]} цілей одночасно по Україні`, '#7c2d12'); } }
+}
+function hourlyHtml(){
+  if (!cfg.hourly) return ''; const h = JSON.parse(localStorage.getItem('hourly') || '{}');
+  const keys = []; for (let i = 23; i >= 0; i--) keys.push(new Date(Date.now() - i * 3600e3).toISOString().slice(0, 13));
+  const mx = Math.max(1, ...keys.map(k => (h[k] || [0])[0]));
+  const bars = keys.map(k => { const v = h[k] || [0, 0], hh = new Date(k + ':00:00Z').getHours();
+    return `<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:110px" title="${hh}:00 — Україна ${v[0]}, область ${v[1]}">
+      <span style="display:block;width:100%;background:#2f7a4a;height:${Math.round(v[0] / mx * 96)}px;position:relative"><span style="display:block;position:absolute;bottom:0;width:100%;background:#ffd60a;height:${v[0] ? Math.round(v[1] / mx * 96) : 0}px"></span></span>
+      <small style="font-size:9px;opacity:.7">${hh % 3 ? '' : hh}</small></div>`; }).join('');
+  const d = JSON.parse(localStorage.getItem('daily') || '{}'), dk = new Date().toISOString().slice(0, 10);
+  const prev = Object.entries(d).filter(([k]) => k !== dk).map(([, v]) => v[0]), best = prev.length ? Math.max(...prev) : 0;
+  return `<div class="card"><h3>📈 Цілі щогодини за добу</h3><div style="display:flex;gap:2px;align-items:flex-end">${bars}</div>
+    <div class="note"><span style="color:#2f7a4a">■</span> Україна · <span style="color:#ffd60a">■</span> моя область (найбільше одночасно за годину)</div>
+    ${cfg.records ? `<div>🏆 Сьогодні максимум: <b>${(d[dk] || [0])[0]}</b> · рекорд за місяць: <b>${Math.max(best, (d[dk] || [0])[0])}</b></div>` : ''}
+    <div class="row"><button class="btn alt" id="weekBtn">📊 Звіт за тиждень</button></div></div>`;
+}
+function alertLogAdd(start, end){ const l = JSON.parse(localStorage.getItem('alertLog') || '[]'); l.push([start, end]); localStorage.setItem('alertLog', JSON.stringify(l.slice(-500))); }
+function weekReport(){
+  const wk = Date.now() - 7 * 864e5, l = JSON.parse(localStorage.getItem('alertLog') || '[]').filter(x => x[1] > wk);
+  const hrs = l.reduce((a, x) => a + (x[1] - Math.max(x[0], wk)), 0) / 3600e3;
+  const d = JSON.parse(localStorage.getItem('daily') || '{}'), days = Object.entries(d).filter(([k]) => k >= new Date(wk).toISOString().slice(0, 10));
+  let c = {}; try { c = JSON.parse(NATIVE && NATIVE.calData ? NATIVE.calData() : localStorage.getItem('cal') || '{}'); } catch(e) {}
+  const near = Object.entries(c).filter(([k]) => k >= new Date(wk).toISOString().slice(0, 10)).reduce((a, [, v]) => a + v.reduce((x, y) => x + y, 0), 0);
+  const sh = JSON.parse(localStorage.getItem('shelterLog') || '[]').filter(x => x[1] > wk).reduce((a, x) => a + x[1] - Math.max(x[0], wk), 0) / 60000;
+  sheet('📊 Звіт за тиждень', `<div class="card" style="font-size:17px;line-height:1.8">
+    🚨 Тривог у вас: <b>${l.length}</b> · разом <b>${hrs.toFixed(1)} год</b><br>
+    🎯 Цілей заходило у ваш радіус: <b>${near}</b><br>
+    📍 Найбільше одночасно в області: <b>${Math.max(0, ...days.map(x => x[1][1]))}</b><br>
+    🇺🇦 Найбільше одночасно по Україні: <b>${Math.max(0, ...days.map(x => x[1][0]))}</b><br>
+    🛡 В укритті: <b>${Math.floor(sh / 60)} год ${Math.round(sh % 60)} хв</b></div>
+    <div class="note">Рахується лише на цьому пристрої з моменту, коли програма почала збирати ці дані.</div>`);
+}
+function drawBorders(ctx, C, R, rng){
+  if (!cfg.oblastBorders || !AREAS.oblasts || cfg.lat == null) return;
+  const me = areaAt(cfg.lat, cfg.lon), P = (lo, la) => { const d = dist(cfg.lat, cfg.lon, la, lo), b = (brg(cfg.lat, cfg.lon, la, lo) - rot()) * D2R;
+    return [C[0] + Math.sin(b) * d * R / rng, C[1] - Math.cos(b) * d * R / rng]; };
+  ctx.save(); ctx.beginPath(); ctx.arc(C[0], C[1], R, 0, 7); ctx.clip();
+  for (const f of AREAS.oblasts.features) { const mine = f.properties.key === me.okey; let near = false, sx = 0, sy = 0, n = 0;
+    for (const ring of geoRings(f.geometry)) { ctx.beginPath(); ring.forEach((p, i) => { const q = P(p[0], p[1]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]);
+        if (i % 25 === 0) { sx += p[0]; sy += p[1]; n++; if (dist(cfg.lat, cfg.lon, p[1], p[0]) < rng) near = true; } });
+      if (mine) { ctx.strokeStyle = '#ffd60a'; ctx.lineWidth = 3; ctx.globalAlpha = .9; } else { ctx.strokeStyle = '#9fe8b0'; ctx.lineWidth = 1; ctx.globalAlpha = .35; }
+      ctx.stroke(); }
+    if (!mine && near && n && cfg.oblastNames) { const q = P(sx / n, sy / n); if (Math.hypot(q[0] - C[0], q[1] - C[1]) < R - 20) {
+      ctx.globalAlpha = .7; ctx.fillStyle = '#9fe8b0'; ctx.font = 'italic 11px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText((f.properties.region || '').replace(' область', ''), q[0], q[1]); } } }
+  ctx.restore();
+}
+function drawSector(ctx, C, R, rng){
+  if (!cfg.threatSector) return; const s = new Array(8).fill(0);
+  for (const t of st.all) if (typeOn(t) && t.d <= rng) s[Math.floor(((brg(cfg.lat, cfg.lon, t.lat, t.lon) + 22.5) % 360) / 45)]++;
+  const mx = Math.max(...s); if (mx < 2) return; const i = s.indexOf(mx), a0 = (i * 45 - 22.5 - rot() - 90) * D2R;
+  ctx.save(); ctx.fillStyle = 'rgba(255,40,40,.13)'; ctx.beginPath(); ctx.moveTo(C[0], C[1]); ctx.arc(C[0], C[1], R, a0, a0 + 45 * D2R); ctx.closePath(); ctx.fill();
+  const am = a0 + 22.5 * D2R; ctx.fillStyle = '#ff6b6b'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+  ctx.fillText(`⚠ ${mx} звідси`, C[0] + Math.cos(am) * R * .82, C[1] + Math.sin(am) * R * .82); ctx.restore();
+}
+function fastWanted(){ return cfg.fastNear && !!watchedNearest(+cfg.fastKm || 30); }
+function dimTick(){
+  if (!cfg.autoDim) { document.body.classList.remove('dim'); return; }
+  const h = new Date().getHours(), a = +cfg.nightFrom, b = +cfg.nightTo, night = a > b ? (h >= a || h < b) : (h >= a && h < b);
+  document.body.classList.toggle('dim', night && !watchedNearest(cfg.nearKm));
+}
+function tripStart(){
+  if (!cfg.trip || cfg.gps || !navigator.geolocation || st.tripW != null) return;
+  if (!cfg.home && cfg.lat != null) { cfg.home = {lat: cfg.lat, lon: cfg.lon, name: cfg.name}; save(); }
+  st.tripW = navigator.geolocation.watchPosition(p => {
+    const la = p.coords.latitude, lo = p.coords.longitude, H = cfg.home; if (!H) return;
+    const away = dist(H.lat, H.lon, la, lo);
+    if (away > (+cfg.tripKm || 20) && (cfg.name || '').indexOf('🧳') !== 0) { setPlace(la, lo, '🧳 В дорозі'); banner('🧳 Режим поїздки: радар за вашим GPS', '#1e3a8a'); }
+    else if (away > (+cfg.tripKm || 20) && dist(cfg.lat, cfg.lon, la, lo) > 3) { cfg.lat = la; cfg.lon = lo; save(); }
+    else if (away < 3 && (cfg.name || '').indexOf('🧳') === 0) { setPlace(H.lat, H.lon, H.name); banner('🏠 Ви вдома — радар повернувся до дому', '#1f6b3a'); }
+  }, () => {}, {enableHighAccuracy: false, maximumAge: 120000, timeout: 60000});
+}
+function tripStop(){ if (st.tripW != null) { navigator.geolocation.clearWatch(st.tripW); st.tripW = null; } }
+setInterval(statsRecord, 60000); setTimeout(statsRecord, 8000);
+setInterval(() => { dimTick(); const f = fastWanted(); if (f !== st.fast) { st.fast = f; schedule(); } }, 2000);
+setTimeout(tripStart, 5000);
+document.addEventListener('click', e => { if (e.target && e.target.id === 'weekBtn') weekReport(); });
+
 function settingsUI(){
   const S = $('setView');
   const num = (k,l,min,max,step=1) => `<div class="row"><span>${l}</span><input type="number" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${cfg[k]}"></div>`;
@@ -1760,6 +1858,19 @@ function settingsUI(){
   ${num('friendKm','Показувати цілі навколо друга, км',5,300)}
   ${num('courseKm','Довжина пунктиру курсу, км',5,150,5)}
   <h2>Карта</h2>
+  ${chk('oblastBorders','🗺 Межа моєї області на радарі (жовта), сусідні — тонкі')}
+  ${chk('oblastNames','… підписувати сусідні області')}
+  ${chk('raionCount','🏘 Скільки цілей у моєму районі (внизу радара)')}
+  ${chk('threatSector','🧭 Підсвічувати сторону, звідки летить найбільше цілей')}
+  ${chk('hourly','📈 Графік цілей щогодини (вкладка «Цілі»)')}
+  ${chk('records','🏆 Рекорди: повідомити, коли цілей найбільше за місяць')}
+  ${chk('noDup','🔕 Не дублювати ціль, якщо її показують два джерела')}
+  ${chk('autoDim','🌙 Вночі радар тьмяніший (години нічного режиму)')}
+  ${chk('fastNear','⚡ Оновлювати кожні 5 с, коли ціль близько')}
+  ${num('fastKm','… ближче, км',5,60,5)}
+  ${chk('trip','🧳 Режим поїздки: далеко від дому радар іде за GPS, вдома — повертається')}
+  ${num('tripKm','… вважати «в дорозі» далі, км',5,100,5)}
+  <div class="row"><button class="btn alt" id="weekBtn2">📊 Звіт за тиждень</button></div>
   ${chk('radarCounts','🔢 Кількість цілей по боках радара: Україна і моя область')}
   ${chk('zoneRadar','🎯 «Ціль поруч» — міні-радар на прозорому фоні')}
   ${chk('mapAll','🗺 Показувати на карті всі цілі по Україні з курсом і траєкторією')}
@@ -1899,7 +2010,7 @@ function settingsUI(){
   <div class="note">Дані: neptun.in.ua. Позиції приблизні (похибка до 10 км), швидкість і час підльоту — оцінка. Не замінює офіційних сигналів тривоги.</div>`;
   S.querySelectorAll('[data-k]').forEach(el => el.onchange = () => {
     const k = el.dataset.k; cfg[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? +el.value : el.value;
-    save(); quickToggles(); if (k === 'compass' && cfg.compass) startCompass();
+    save(); quickToggles(); if (k === 'compass' && cfg.compass) startCompass(); if (k === 'trip') { if (cfg.trip) { cfg.home = {lat: cfg.lat, lon: cfg.lon, name: cfg.name}; save(); tripStart(); } else tripStop(); }
     if (k === 'overlay' && cfg.overlay && NATIVE && NATIVE.overlayAllowed && !NATIVE.overlayAllowed()) { NATIVE.overlayPerm(); settingsUI(); } if (k === 'poll' || k === 'batterySaver' || k === 'batteryPct') schedule(); if (k === 'mapStyle' || k === 'privacy' || k === 'offlineMap') { setTiles(); bgKey = ''; } if (k === 'gps') watchGps(); st.alerted.clear(); poll(); });
   S.querySelectorAll('[data-s]').forEach(el => el.onchange = () => { cfg.tgSrc = {...(cfg.tgSrc||{}), [el.dataset.s]: el.checked}; save(); });
   S.querySelectorAll('[data-g]').forEach(el => el.onchange = () => { cfg.tgKinds[el.dataset.g] = el.checked; save(); });
@@ -1915,6 +2026,7 @@ function settingsUI(){
   $('nsBtn').onclick = () => nightSummary(true);
   if ($('ovPerm')) $('ovPerm').onclick = () => NATIVE.overlayPerm();
   $('drillBtn').onclick = drill;
+  $('weekBtn2').onclick = weekReport;
   if ($('cbBtn')) $('cbBtn').onclick = () => NATIVE.fix('cb'); $('memoBtn').onclick = printMemo;
   $('voiceTest').onclick = () => { unlockAudio(); const t = cfg.shortPhrases ? shortPhrase('Наближення цілі. Шахед. 8 кілометрів.') : 'Наближення цілі. Шахед. 8 кілометрів.';
     NATIVE && NATIVE.sayNow ? NATIVE.sayNow(t) : speakNow(t); };
