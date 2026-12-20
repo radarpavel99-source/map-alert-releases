@@ -138,7 +138,7 @@ const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   radarRange:2, rings:'5,10,15,20,25,30', ringStep:10, sweep:'dashed', labels:true, bg:'dark', names:true, courseKm:30,
   mapStyle:'dark', mapRange:3,
   privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
-  quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:false, overlayKm:50, ovRadar:true, mapAll:true, zoneRadar:true, ovRadarKm:15, ovRadarSize:60, overlayAlpha:95,
+  quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:false, overlayKm:50, ovRadar:true, mapAll:true, zoneRadar:true, groups:true, whereTo:true, turnAlert:true, pauseUntil:0, citySwipe:true, dirVib:false, voiceBtn:true, evLog:true, ovRadarKm:15, ovRadarSize:60, overlayAlpha:95,
   redNight:false, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
   places:[], sounds:{ballistic:'siren',missile:'siren',uav:'beep',near:'siren',clear:'chime'}, vibTypes:true, batterySaver:true, batteryPct:15, shelterSince:0,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
@@ -446,7 +446,7 @@ function schedule(){ clearInterval(timer); st.saving = typeof batterySaving === 
 let audio = null;
 let curVol = 1;
 function beep(n=3, f=1000){
-  if (!cfg.sound || schedQuiet()) return;
+  if (!cfg.sound || schedQuiet() || paused()) return;
   if (NATIVE && NATIVE.beep && cfg.ignoreSilent) return NATIVE.beep(n);   // alarm stream: sounds in silent mode
   try { audio = audio || new (window.AudioContext || window.webkitAudioContext)();
     for (let i=0;i<n;i++){ const o=audio.createOscillator(), g=audio.createGain(); o.frequency.value=f; o.connect(g); g.connect(audio.destination);
@@ -455,7 +455,7 @@ function beep(n=3, f=1000){
 function say(text){
   st.lastSay = text;
   if (!cfg.sound || !cfg.voice) return;
-  if (schedQuiet() && !/^Ціль поруч/.test(text)) return;   // quiet schedule: only "target near" speaks
+  if ((schedQuiet() || paused()) && !/^Ціль поруч/.test(text)) return;   // quiet schedule: only "target near" speaks
   if (cfg.shortPhrases) text = shortPhrase(text);
   if (NATIVE && NATIVE.serviceRunning && NATIVE.serviceRunning()) return; // the background service speaks itself
   if (NATIVE && NATIVE.speak) return NATIVE.speak(text);
@@ -464,7 +464,7 @@ function say(text){
     if (v) u.voice = v; u.volume = Math.min(1, curVol * (cfg.voiceVol ?? 100) / 100); u.rate = +cfg.voiceRate || 1; u.pitch = +cfg.voicePitch || 1; speechSynthesis.speak(u); } catch(e){}
 }
 function vib(p){ if (cfg.vibrate && navigator.vibrate) navigator.vibrate(p); }
-function banner(text, bg){ const b=$('banner'); b.textContent=text; b.style.background = bg || '#b00020'; b.style.display='block'; clearTimeout(b._t); b._t=setTimeout(()=>b.style.display='none',8000); b.onclick=()=>b.style.display='none'; }
+function banner(text, bg){ if (typeof evLog === 'function' && !/^(🔁|🎤|📍 Радар|✅ Прийнято)/.test(text)) evLog(text.replace(/\n/g, ' · ')); const b=$('banner'); b.textContent=text; b.style.background = bg || '#b00020'; b.style.display='block'; clearTimeout(b._t); b._t=setTimeout(()=>b.style.display='none',8000); b.onclick=()=>b.style.display='none'; }
 function notify(title, body){
   if (NATIVE) return; // the Android service shows notifications itself
   if ('Notification' in window && Notification.permission === 'granted') try { new Notification(title, {body, tag:'mapalert'}); } catch(e){}
@@ -480,7 +480,7 @@ function alerts(){
   const watched = st.near.filter(ok);
   const fresh = watched.filter(t => !st.alerted.has(t.id));
   if (fresh.length) calAdd(fresh.length);
-  heatAdd(watched);
+  heatAdd(watched); groupCheck(); turnCheck();
   watched.forEach(t => st.alerted.add(t.id));
   if (fresh.length && cfg.enterAlert) {
     const t = fresh[0];
@@ -538,7 +538,7 @@ function liveZone(t){
       <div style="font-size:1.15em">${lvl === 2 ? '🔴 ЦІЛЬ ПОРУЧ' : '🟠 УВАГА'}</div>
       <div style="color:#fff;font-size:1.25em">${tname(t)}</div>
       <div style="color:#fff;font-size:1.4em"><b>${arrowTxt(brg(cfg.lat, cfg.lon, t.lat, t.lon))} ${t.d.toFixed(1)} км</b></div>
-      <div style="color:#fff;font-weight:400">${closingTxt(t)}${t.eta != null ? ' · підліт ' + fmtEta(t) : ''}</div></div>`;
+      <div style="color:#fff;font-weight:400">${closingTxt(t)}${t.eta != null ? ' · підліт ' + fmtEta(t) : ''}${whereTxt(t)}</div></div>`;
     const c = $('zlR').getContext('2d'), R0 = 124, C0 = 130, rng = Math.max(cfg.attentionKm * 1.5, t.d * 1.3);
     c.clearRect(0, 0, 260, 260); c.lineWidth = 3; c.strokeStyle = col; c.shadowColor = '#000'; c.shadowBlur = 4;
     c.beginPath(); c.arc(C0, C0, R0, 0, 7); c.stroke(); c.lineWidth = 1.5; c.strokeStyle = '#7CFC9A';
@@ -820,6 +820,8 @@ function quickToggles(){   // sound / voice / vibration on/off right on the rada
   const Q = $('qt'); if (!Q) return;
   Q.innerHTML = [['sound','🔔 Звук'],['voice','🗣 Голос'],['vibrate','📳 Вібрація']].map(([k,l]) =>
     `<button data-q="${k}" class="${cfg[k] ? 'on' : ''}">${l} ${cfg[k] ? 'увімк' : 'вимк'}</button>`).join('') + `<button id="shBtn" style="background:${cfg.shelterSince ? '#1e5fa8' : '#14532d'};color:#fff">${cfg.shelterSince ? '🛡 ' + fmtHMS(Date.now() - cfg.shelterSince) + ' вийшов' : '🛡 Я в укритті'}</button>` +
+    `<button id="pauseBtn" style="background:${paused() ? '#b45309' : '#334155'};color:#fff">${paused() ? '▶ Пауза до ' + new Date(cfg.pauseUntil).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}) : '⏸ Пауза 1 год'}</button>` +
+    (cfg.voiceBtn ? '<button id="micBtn" style="background:#1e3a8a;color:#fff">🎤 Команда</button>' : '') +
     (cfg.repeatBtn ? '<button id="rptBtn" style="background:#1e3a8a;color:#fff">🔁 Повторити</button>' : '') +
     (cfg.shelterCompass && cfg.shelters.length ? '<button id="cmpBtn" style="background:#14532d;color:#fff">🧭 До укриття</button>' : '') +
     (cfg.famCheck ? '<button id="famBtn" style="background:#7c2d12;color:#fff">👨‍👩‍👧 Всі в укритті?</button>' : '') +
@@ -831,6 +833,8 @@ function quickToggles(){   // sound / voice / vibration on/off right on the rada
   if ($('saySt')) $('saySt').onclick = () => { unlockAudio(); sayStatus(); };
   if ($('smsBtn')) $('smsBtn').onclick = sosSms;
   if ($('rptBtn')) $('rptBtn').onclick = repeatLast;
+  $('pauseBtn').onclick = togglePause;
+  if ($('micBtn')) $('micBtn').onclick = listenVoice;
   if ($('cmpBtn')) $('cmpBtn').onclick = openCompass;
   if ($('famBtn')) $('famBtn').onclick = familyCheck;
   Q.querySelectorAll('.xapp').forEach(b => b.onclick = () => NATIVE.openApp(b.dataset.app));
@@ -1038,9 +1042,9 @@ function renderAllCore(){
       `<div class="card" style="${m.national ? 'border-color:#d62828;background:#2a0d0d' : m.local ? 'border-color:#ffd60a' : ''}"><small>${new Date(m.time).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})} · ${m.icon} ${m.label}${m.src ? ' · ' + m.src : ''}</small><div>${m.text.replace(/[<>&]/g, c => ({"<":"&lt;",">":"&gt;","&":"&amp;"})[c])}</div></div>`).join('')
       : '<div class="note">Повідомлення каналів моніторингу завантажуються…</div>')
     : '<div class="note">Повідомлення Повітряних сил (пуски, балістика, крилаті ракети) доступні в Android-програмі та програмі для ПК.</div>';
-  $('listView').innerHTML = (placesChips() ? `<div class="card"><h3>📍 Мої місця</h3>${placesChips()}</div>` : '') + statsHtml() + calHtml() + shelterLogHtml() + tgHtml + (st.all.length ? st.all.slice(0,80).map(t => `<div class="card ${t.d <= cfg.radius ? 'near' : ''}" data-id="${t.id}">
+  $('listView').innerHTML = (placesChips() ? `<div class="card"><h3>📍 Мої місця</h3>${placesChips()}</div>` : '') + groupsHtml() + statsHtml() + calHtml() + shelterLogHtml() + evLogHtml() + tgHtml + (st.all.length ? st.all.slice(0,80).map(t => `<div class="card ${t.d <= cfg.radius ? 'near' : ''}" data-id="${t.id}">
       <h3 style="color:${tcolTxt(t)}">${tname(t)} — ${isFinite(t.d) ? t.d.toFixed(0) + ' км' : ''}</h3>
-      <div>${fmtSpeed(t)} · ${fmtEta(t)}${t.heading != null ? ' · курс ' + Math.round(t.heading) + '°' : ''}</div>
+      <div>${fmtSpeed(t)} · ${fmtEta(t)}${t.heading != null ? ' · курс ' + Math.round(t.heading) + '°' : ''}${whereTxt(t) ? `<b style="color:#ffd60a">${whereTxt(t)}</b>` : ''}</div>
       <small>${[t.locality, t.region].filter(Boolean).join(', ')}</small>${confirmTxt(t) ? `<div style="font-size:12px;color:${confirmCount(t).size > 1 ? '#7CFC9A' : '#9aa'}">${confirmTxt(t)}</div>` : ''}</div>`).join('')
     : '<div class="note">Цілей немає</div>');
   document.querySelectorAll('#listView .card').forEach(el => el.onclick = () => { const t = st.all.find(x => x.id === el.dataset.id); if (t) showTip(t); });
@@ -1316,7 +1320,8 @@ function speakNow(text){
 const shortPhrase = t => t.replace(/^(Увага|Наближення цілі)\.\s*/, '').replace(/\s*Підліт приблизно \d+ хвилин\./, '').replace(/(\d+) кілометр(ів|и)/g, '$1 км').replace(' у зоні.', '.');
 
 // ---------- 2. alarm until confirmed ----------
-function nearAlarm(t){   // called when a target comes next to you
+function nearAlarm(t){
+  dirVib(brg(cfg.lat, cfg.lon, t.lat, t.lon));   // called when a target comes next to you
   if (!cfg.confirmNear) return;
   st.nearPend = {id: t.id, last: Date.now()}; showAck(t);
 }
@@ -1601,6 +1606,87 @@ function drill(){
 }
 setInterval(() => { countdownTick(); langApply(); }, 1000);
 
+// ---------- extras 5: groups, where it flies, turned toward you, pause, cities swipe, direction vibration, cell alerts, voice commands, event log ----------
+function bigPlaces(){ return PLACES.filter(p => (p[3] || 0) >= 40000); }
+function headingTo(t){   // the biggest town the course leads to (within 200 km, close to the line)
+  if (t.heading == null || !PLACES.length) return null;
+  let best = null;
+  for (const p of bigPlaces()) { const d = dist(t.lat, t.lon, p[1], p[2]); if (d < 5 || d > 200) continue;
+    const off = Math.abs(((brg(t.lat, t.lon, p[1], p[2]) - t.heading + 540) % 360) - 180); if (off > 12) continue;
+    const side = d * Math.sin(off * D2R); if (side > 12) continue;
+    const score = d + side * 4 - Math.log10(p[3]) * 8; if (!best || score < best.score) best = {name: p[0], d, score}; }
+  if (!best) return null;
+  best.min = t.speed ? best.d / t.speed * 60 : null; return best;
+}
+function whereTxt(t){ if (!cfg.whereTo) return ''; const h = headingTo(t); return h ? ` → ${h.name}${h.min != null ? ' ~' + Math.round(h.min) + ' хв' : ''}` : ''; }
+function groupsOf(list){
+  const g = []; const used = new Set();
+  for (const t of list) { if (used.has(t.id) || t.type !== 'uav' || t.heading == null) continue;
+    const m = list.filter(x => !used.has(x.id) && x.type === 'uav' && x.heading != null && dist(t.lat, t.lon, x.lat, x.lon) <= 15 &&
+      Math.abs(((x.heading - t.heading + 540) % 360) - 180) <= 40);
+    if (m.length >= 2) { m.forEach(x => used.add(x.id)); g.push({lead: t, items: m, d: Math.min(...m.map(x => x.d))}); } }
+  return g.sort((a, b) => a.d - b.d);
+}
+function groupsHtml(){
+  if (!cfg.groups) return ''; const g = groupsOf(st.all); if (!g.length) return '';
+  return `<div class="card"><h3>🎯 Групи шахедів</h3>${g.slice(0, 8).map(x => `<div style="padding:3px 0">🛩×${x.items.length} — ${x.d.toFixed(0)} км від вас${whereTxt(x.lead)}</div>`).join('')}</div>`;
+}
+function groupCheck(){
+  if (!cfg.groups) return; st.grSaid = st.grSaid || new Set();
+  for (const x of groupsOf(st.all)) { if (x.d > cfg.approachKm * 2) continue; const k = x.items.map(i => i.id).sort().join();
+    if (x.items.length < 3 || st.grSaid.has(k)) continue; st.grSaid.add(k);
+    const w = headingTo(x.lead), msg = `Група ${x.items.length} шахедів, ${Math.round(x.d)} кілометрів` + (w ? `, курс на ${w.name}` : '') + '.';
+    banner('🎯 ' + msg); say(msg); evLog('🎯 ' + msg); }
+}
+function turnCheck(){   // «Шахед повернув на вас»
+  if (!cfg.turnAlert || (NATIVE && NATIVE.serviceRunning && NATIVE.serviceRunning())) return;
+  st.prevCl = st.prevCl || {}; st.turned = st.turned || new Set();
+  for (const t of st.all) { if (!typeOn(t)) continue; const c0 = st.prevCl[t.id], c1 = t.closing; if (c1 != null) st.prevCl[t.id] = c1;
+    if (c0 != null && c1 != null && c0 < 5 && c1 > 40 && t.d <= cfg.approachKm * 1.5 && !st.turned.has(t.id)) { st.turned.add(t.id);
+      const msg = `${tname(t)} повернув на вас — ${arrowTxt(brg(cfg.lat, cfg.lon, t.lat, t.lon))} ${t.d.toFixed(0)} км`;
+      banner('↪ ' + msg); signal(t.type); say(`Увага. ${tname(t)} повернув на вас. ${Math.round(t.d)} кілометрів.`); evLog('↪ ' + msg); } }
+}
+function paused(){ return (cfg.pauseUntil || 0) > Date.now(); }
+function togglePause(){ cfg.pauseUntil = paused() ? 0 : Date.now() + 3600e3; save(); quickToggles(); banner(paused() ? '⏸ Пауза на 1 годину — звучить лише «Ціль поруч»' : '▶ Пауза вимкнена', '#1e3a8a'); }
+function cityList(){ return [null, ...(cfg.places || []).filter(p => p.lat != null)]; }
+function citySwipe(dir){
+  if (!cfg.citySwipe) return; const L = cityList(); if (L.length < 2) return;
+  const cur = st.focus ? L.findIndex(p => p && p.lat === st.focus.lat && p.lon === st.focus.lon) : 0;
+  const nx = L[(Math.max(0, cur) + dir + L.length) % L.length];
+  st.focus = nx ? {lat: nx.lat, lon: nx.lon, name: (nx.icon || '📍') + ' ' + nx.name} : null;
+  quickToggles(); renderAll(); drawRadar(); banner(nx ? '📍 Радар: ' + nx.name : '📍 Радар: моє місце', '#1e3a8a');
+}
+(() => { let x0 = null, y0 = 0; const c = $('cv'); if (!c) return;
+  c.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, {passive: true});
+  c.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+    if (Math.abs(dx) > 70 && Math.abs(dy) < 50) citySwipe(dx < 0 ? 1 : -1); }, {passive: true}); })();
+function dirVib(b){ if (!cfg.dirVib) return; const n = Math.floor(((b + 45) % 360) / 90) + 1, p = [];
+  for (let i = 0; i < n; i++) p.push(350, 300); setTimeout(() => vib(p), 2500); }
+function voiceCmd(text){
+  const s = (text || '').toLowerCase(); evLog('🎤 «' + text + '»');
+  if (/поруч|що там|статус|ситуац/.test(s)) return sayStatus();
+  if (/пауз|тихо|замовк/.test(s)) return togglePause();
+  if (/повтор/.test(s)) return repeatLast();
+  if (/укрит|куди/.test(s)) return openCompass();
+  if (/безпец|все добре/.test(s)) { st.nearPend = null; const a = $('ackBox'); if (a) a.style.display = 'none'; return banner('✅ Прийнято', '#1f6b3a'); }
+  banner('🎤 Не зрозумів: «' + text + '». Скажіть: що поруч, пауза, повтори, укриття', '#555');
+}
+function listenVoice(){
+  unlockAudio();
+  if (NATIVE && NATIVE.listen) return NATIVE.listen();
+  const R = window.SpeechRecognition || window.webkitSpeechRecognition; if (!R) return banner('🎤 Цей браузер не розпізнає мовлення', '#555');
+  const r = new R(); r.lang = 'uk-UA'; r.onresult = e => voiceCmd(e.results[0][0].transcript); r.start(); banner('🎤 Слухаю…', '#1e3a8a');
+}
+function evLog(text){
+  if (!cfg.evLog) return; const l = JSON.parse(localStorage.getItem('evlog') || '[]'); const now = Date.now();
+  if (l.length && l[l.length - 1][1] === text && now - l[l.length - 1][0] < 60e3) return;
+  l.push([now, text]); localStorage.setItem('evlog', JSON.stringify(l.filter(x => now - x[0] < 24 * 3600e3).slice(-400)));
+}
+function evLogHtml(){
+  if (!cfg.evLog) return ''; const l = JSON.parse(localStorage.getItem('evlog') || '[]').slice().reverse();
+  return `<div class="card"><h3>🧾 Журнал за добу (${l.length})</h3>${l.length ? l.slice(0, 60).map(x => `<div style="padding:2px 0;font-size:14px"><span style="opacity:.6">${new Date(x[0]).toLocaleTimeString('uk-UA', {hour:'2-digit', minute:'2-digit'})}</span> ${esc(x[1])}</div>`).join('') : '<div class="note">Подій ще не було.</div>'}</div>`;
+}
+
 function settingsUI(){
   const S = $('setView');
   const num = (k,l,min,max,step=1) => `<div class="row"><span>${l}</span><input type="number" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${cfg[k]}"></div>`;
@@ -1693,6 +1779,15 @@ function settingsUI(){
   ${chk('shelterCompass','Кнопка «🧭 До укриття»: велика стрілка за компасом')}
   ${chk('famCheck','Кнопка «👨‍👩‍👧 Всі в укритті?» (надіслати рідним через месенджер)')}
   <div class="row"><span>Текст запиту</span><input type="text" data-k="famText" value="${esc(cfg.famText || '')}" style="max-width:55%"></div>
+  <h3>🎯 Цілі розумніше</h3>
+  ${chk('groups','Обʼєднувати шахеди, що летять разом («Група 5 шахедів»)')}
+  ${chk('whereTo','Показувати, до якого міста летить ціль і коли')}
+  ${chk('turnAlert','↪ Попереджати, коли ціль повернула на вас')}
+  ${chk('dirVib','📳 Вібро-код напрямку при «Ціль поруч» (1 — північ, 2 — схід, 3 — південь, 4 — захід)')}
+  ${chk('citySwipe','🌍 Свайп по радару — перемикати між моїми місцями')}
+  ${chk('voiceBtn','🎤 Кнопка голосових команд («що поруч», «пауза», «повтори», «укриття»)')}
+  ${chk('evLog','🧾 Журнал усіх попереджень за добу (вкладка «Цілі»)')}
+  ${NATIVE ? '<div class="row"><span>📶 Екстрені сповіщення від оператора — працюють без інтернету. Перевірте, що вони увімкнені</span><button class="btn" id="cbBtn">Відкрити</button></div>' : ''}
   <h3>🧪 Навчання й памʼятка</h3>
   <div class="row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap"><button class="btn" id="drillBtn" style="background:#7c3aed">🧪 Навчальна тривога</button><button class="btn alt" id="memoBtn">🖨 Памʼятка для друку</button></div>
   <h2>Ще</h2>
@@ -1782,7 +1877,8 @@ function settingsUI(){
   $('monBtn').onclick = () => monitorMode(true);
   $('nsBtn').onclick = () => nightSummary(true);
   if ($('ovPerm')) $('ovPerm').onclick = () => NATIVE.overlayPerm();
-  $('drillBtn').onclick = drill; $('memoBtn').onclick = printMemo;
+  $('drillBtn').onclick = drill;
+  if ($('cbBtn')) $('cbBtn').onclick = () => NATIVE.fix('cb'); $('memoBtn').onclick = printMemo;
   $('voiceTest').onclick = () => { unlockAudio(); const t = cfg.shortPhrases ? shortPhrase('Наближення цілі. Шахед. 8 кілометрів.') : 'Наближення цілі. Шахед. 8 кілометрів.';
     NATIVE && NATIVE.sayNow ? NATIVE.sayNow(t) : speakNow(t); };
   bindPlaces(S);
