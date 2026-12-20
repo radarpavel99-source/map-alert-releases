@@ -138,7 +138,7 @@ const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   radarRange:2, rings:'5,10,15,20,25,30', ringStep:10, sweep:'dashed', labels:true, bg:'dark', names:true, courseKm:30,
   mapStyle:'dark', mapRange:3,
   privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
-  quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:false, overlayKm:50, ovRadar:true, mapAll:true, zoneRadar:true, groups:true, whereTo:true, turnAlert:true, pauseUntil:0, citySwipe:true, dirVib:false, voiceBtn:true, evLog:true, ovRadarKm:15, ovRadarSize:60, overlayAlpha:95,
+  quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:true, overlayKm:50, ovRadar:true, ovRadarKm:15, ovRadarSize:95, mapAll:true, zoneRadar:true, groups:true, whereTo:true, turnAlert:true, pauseUntil:0, citySwipe:true, dirVib:false, voiceBtn:true, evLog:true, overlayAlpha:95,
   redNight:false, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
   places:[], sounds:{ballistic:'siren',missile:'siren',uav:'beep',near:'siren',clear:'chime'}, vibTypes:true, batterySaver:true, batteryPct:15, shelterSince:0,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
@@ -1491,6 +1491,13 @@ function nightMinTrack(){   // closest approach during the night, kept in memory
 try { const nm = JSON.parse(localStorage.getItem('nightMin') || 'null'); if (nm && Date.now() - nm[0] < 16*3600000) st.nightMin = nm[1]; } catch(e) {}
 setInterval(() => { parkTick(); offlineTick(); kidDraw(); nightMinTrack(); }, 250);
 setTimeout(() => nightSummary(), 4000);
+setTimeout(() => {   // floating «Ціль поруч» over other apps needs one permission
+  if (!(NATIVE && NATIVE.overlayAllowed) || !cfg.overlay || NATIVE.overlayAllowed() || cfg.ovAsked) return;
+  cfg.ovAsked = true; save();
+  sheet('🪟 Поверх інших програм', `<div class="card" style="font-size:17px;line-height:1.5">Щоб «Ціль поруч» (прозорий радар) зʼявлялась <b>поверх будь-яких програм</b> — месенджера, YouTube, карт — дозвольте Map Alert «Показувати поверх інших програм».</div>
+    <div class="row"><button class="btn" id="ovAsk" style="font-size:18px;padding:12px 18px">Дозволити</button></div><div class="note">Вимкнути можна в налаштуваннях → «Вигляд» → «Поверх усіх програм».</div>`);
+  $('ovAsk').onclick = () => NATIVE.overlayPerm();
+}, 6000);
 
 // settings: one tab per group, so the long list is easy to use
 const SET_TABS = [['place','📍 Місце',['Місце','📍 Мої місця']], ['radar','📡 Радар',['Радар','Карта']], ['sig','🔔 Сигнали',['Звук і сповіщення']],
@@ -1827,7 +1834,7 @@ function settingsUI(){
   ${chk('repeatBtn','🔁 Кнопка «Повторити» останнє попередження')}
   ${sel('lang','🌐 Мова (головний екран і попередження)',{uk:'Українська',en:'English'})}
   ${NATIVE && NATIVE.overlayAllowed ? `<h3>🪟 Поверх усіх програм</h3>${chk('overlay','Панель «Найближча ціль» поверх інших програм (можна перетягнути, дотик — відкрити радар)')}
-    ${num('overlayKm','… показувати, коли ціль ближче, км',5,300,5)}${num('overlayAlpha','… прозорість панелі, %',30,100,5)}${chk('ovRadar','📡 Прозорий радар поверх усіх програм, коли ціль близько')}${num('ovRadarKm','… якщо ціль ближче, км',3,50,1)}${num('ovRadarSize','… розмір радара, % ширини екрана',30,100,5)}
+    ${num('overlayKm','… показувати, коли ціль ближче, км',5,300,5)}${num('overlayAlpha','… прозорість панелі, %',30,100,5)}${chk('ovRadar','📡 «Ціль поруч» — прозорий радар поверх будь-яких програм, коли ціль близько')}${num('ovRadarKm','… якщо ціль ближче, км',3,50,1)}${num('ovRadarSize','… розмір радара, % ширини екрана',30,100,5)}
     ${cfg.overlay && !NATIVE.overlayAllowed() ? '<div class="row"><span style="color:#ffb347">Потрібен дозвіл «Поверх інших програм»</span><button class="btn" id="ovPerm">Дозволити</button></div>' : ''}` : ''}
   ${sel('oblastClear','🔊 Озвучувати відбій',{mine:'Лише моєї області',all:'Усіх областей',off:'Ні'})}
   ${NATIVE ? chk('callQuiet','📵 Під час дзвінка — лише вібрація, без звуку й голосу') : ''}
