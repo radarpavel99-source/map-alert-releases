@@ -57,7 +57,7 @@ nav button.on{color:#fff}
 #results div,#frRes div,#plRes div{padding:9px 12px;border-bottom:1px solid #0f2a19}
 #tip{position:fixed;left:8px;right:8px;bottom:70px;background:#111e;border:1px solid #444;border-radius:12px;padding:12px;font-size:13px;line-height:1.45;display:none;z-index:2000;white-space:pre-line}
 #tip .x{float:right;font-size:18px;color:#aaa}
-#zoneLive{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 64px);left:8px;right:8px;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);border:2px solid;border-radius:12px;padding:8px 12px;font-weight:700;text-align:center;z-index:2999;display:none;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:auto}
+#zoneLive{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 64px);left:8px;right:8px;background:transparent;border:0 solid;border-radius:12px;padding:8px 12px;font-weight:700;text-align:center;z-index:2999;display:none;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:auto}
 #banner{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:8px;right:8px;background:#b00020;color:#fff;border-radius:12px;padding:12px;font-weight:700;text-align:center;z-index:3000;display:none;white-space:pre-line;box-shadow:0 4px 20px #000a}
 .leaflet-tooltip.tlbl{background:transparent;border:0;box-shadow:none;color:#fff;font-weight:700;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000;padding:0}.leaflet-tooltip.tlbl:before{display:none}
 #start{position:fixed;inset:0;background:#04140aee;z-index:4000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px}
@@ -138,7 +138,7 @@ const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   radarRange:2, rings:'5,10,15,20,25,30', ringStep:10, sweep:'dashed', labels:true, bg:'dark', names:true, courseKm:30,
   mapStyle:'dark', mapRange:3,
   privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
-  quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:false, overlayKm:50, overlayAlpha:95,
+  quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:false, overlayKm:50, ovRadar:true, mapAll:true, zoneRadar:true, ovRadarKm:15, ovRadarSize:60, overlayAlpha:95,
   redNight:false, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
   places:[], sounds:{ballistic:'siren',missile:'siren',uav:'beep',near:'siren',clear:'chime'}, vibTypes:true, batterySaver:true, batteryPct:15, shelterSince:0,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
@@ -532,6 +532,30 @@ function liveZone(t){
   if (!t || st.zoneHide === t.id) { z.style.display = 'none'; return; }
   const lvl = t.d <= cfg.nearKm ? 2 : 1, col = lvl === 2 ? '#ff3b3b' : '#ffae3b';
   z.style.display = 'block'; z.style.borderColor = col; z.style.color = col;
+  if (cfg.zoneRadar) {   // see-through mini radar + text, nothing hides the screen under it
+    z.style.display = 'flex'; z.style.alignItems = 'center'; z.style.gap = '10px'; z.style.textAlign = 'left'; z.style.padding = '0';
+    z.innerHTML = `<canvas id="zlR" width="260" height="260" style="width:130px;height:130px;flex:0 0 130px"></canvas><div style="flex:1;text-shadow:0 0 4px #000,0 0 4px #000,0 0 2px #000">
+      <div style="font-size:1.15em">${lvl === 2 ? '🔴 ЦІЛЬ ПОРУЧ' : '🟠 УВАГА'}</div>
+      <div style="color:#fff;font-size:1.25em">${tname(t)}</div>
+      <div style="color:#fff;font-size:1.4em"><b>${arrowTxt(brg(cfg.lat, cfg.lon, t.lat, t.lon))} ${t.d.toFixed(1)} км</b></div>
+      <div style="color:#fff;font-weight:400">${closingTxt(t)}${t.eta != null ? ' · підліт ' + fmtEta(t) : ''}</div></div>`;
+    const c = $('zlR').getContext('2d'), R0 = 124, C0 = 130, rng = Math.max(cfg.attentionKm * 1.5, t.d * 1.3);
+    c.clearRect(0, 0, 260, 260); c.lineWidth = 3; c.strokeStyle = col; c.shadowColor = '#000'; c.shadowBlur = 4;
+    c.beginPath(); c.arc(C0, C0, R0, 0, 7); c.stroke(); c.lineWidth = 1.5; c.strokeStyle = '#7CFC9A';
+    for (const k of [cfg.nearKm, cfg.attentionKm]) { if (k < rng) { c.beginPath(); c.arc(C0, C0, k / rng * R0, 0, 7); c.stroke(); } }
+    c.beginPath(); c.moveTo(C0, 6); c.lineTo(C0, 254); c.moveTo(6, C0); c.lineTo(254, C0); c.globalAlpha = .5; c.stroke(); c.globalAlpha = 1;
+    c.fillStyle = '#ff6b6b'; c.font = 'bold 20px sans-serif'; c.textAlign = 'center'; c.fillText('Пн', C0, 22);
+    for (const x of st.all) { if (!typeOn(x) || x.d > rng) continue;
+      const a = (brg(cfg.lat, cfg.lon, x.lat, x.lon) - (typeof rot === 'function' ? rot() : 0)) * D2R, px = C0 + Math.sin(a) * x.d / rng * R0, py = C0 - Math.cos(a) * x.d / rng * R0;
+      if (x.heading != null) { const h = (x.heading - (typeof rot === 'function' ? rot() : 0)) * D2R; c.strokeStyle = tcol(x) === '#000000' ? '#ffd60a' : tcol(x); c.lineWidth = 2; c.setLineDash([5, 4]);
+        c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.sin(h) * 40, py - Math.cos(h) * 40); c.stroke(); c.setLineDash([]); }
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(px, py, x.id === t.id ? 12 : 9, 0, 7); c.fill();
+      c.fillStyle = tcol(x) === '#000000' ? '#ffd60a' : tcol(x); c.beginPath(); c.arc(px, py, x.id === t.id ? 9 : 6, 0, 7); c.fill(); }
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(C0, C0, 6, 0, 7); c.fill();
+    z.onclick = () => { st.zoneHide = t.id; z.style.display = 'none'; };
+    return;
+  }
+  z.style.textAlign = 'center'; z.style.padding = '';
   z.innerHTML = `<div style="font-size:1.15em">${lvl === 2 ? '🔴 ЦІЛЬ ПОРУЧ — УКРИТТЯ!' : '🟠 ОСОБЛИВА УВАГА'}</div>
     <div style="color:#fff">${tname(t)} — <b>${arrowTxt(brg(cfg.lat, cfg.lon, t.lat, t.lon))} ${t.d.toFixed(1)} км</b> · ${closingTxt(t)}</div>
     <div style="color:#fff;font-weight:400">${fmtSpeed(t)}${t.eta != null ? ' · підліт ' + fmtEta(t) : ''}</div>
@@ -975,7 +999,7 @@ function drawMap(){
       .bindTooltip(`📡 ${k.label} → ${k.place} · ${Math.round(k.age)} хв тому · ${k.src}`, cfg.trackStyle === 'times' ? {direction:'right', className:'tlbl'} : {});
   }
   for (const t of st.all) {
-    if (t.d > cfg.radius * cfg.mapRange) continue;
+    if (!cfg.mapAll && t.d > cfg.radius * cfg.mapRange) continue;
     const col = tcol(t);
     if (t.heading != null) L.polyline([[t.lat,t.lon], dest(t.lat,t.lon,t.heading,cfg.courseKm)], {color:col, weight:2, dashArray:'6 6'}).addTo(mapLayer);
     if (cfg.cone && t.speed && t.heading != null) L.polygon([[t.lat,t.lon], dest(t.lat,t.lon,t.heading-15,Math.min(t.speed/6,cfg.radius)), dest(t.lat,t.lon,t.heading,Math.min(t.speed/6,cfg.radius)), dest(t.lat,t.lon,t.heading+15,Math.min(t.speed/6,cfg.radius))], {color:col, weight:1, fillOpacity:.15, dashArray:'3 4'}).addTo(mapLayer)
@@ -1614,6 +1638,8 @@ function settingsUI(){
   ${num('friendKm','Показувати цілі навколо друга, км',5,300)}
   ${num('courseKm','Довжина пунктиру курсу, км',5,150,5)}
   <h2>Карта</h2>
+  ${chk('zoneRadar','🎯 «Ціль поруч» — міні-радар на прозорому фоні')}
+  ${chk('mapAll','🗺 Показувати на карті всі цілі по Україні з курсом і траєкторією')}
   ${sel('mapStyle','Стиль карти',{dark:'Темна',light:'Світла',sat:'Супутник',topo:'Топографічна'})}
   ${num('mapRange','Показувати цілі до (× радіус)',1,20,0.5)}
   <h2>Звук і сповіщення</h2>
@@ -1706,7 +1732,7 @@ function settingsUI(){
   ${chk('repeatBtn','🔁 Кнопка «Повторити» останнє попередження')}
   ${sel('lang','🌐 Мова (головний екран і попередження)',{uk:'Українська',en:'English'})}
   ${NATIVE && NATIVE.overlayAllowed ? `<h3>🪟 Поверх усіх програм</h3>${chk('overlay','Панель «Найближча ціль» поверх інших програм (можна перетягнути, дотик — відкрити радар)')}
-    ${num('overlayKm','… показувати, коли ціль ближче, км',5,300,5)}${num('overlayAlpha','… прозорість панелі, %',30,100,5)}
+    ${num('overlayKm','… показувати, коли ціль ближче, км',5,300,5)}${num('overlayAlpha','… прозорість панелі, %',30,100,5)}${chk('ovRadar','📡 Прозорий радар поверх усіх програм, коли ціль близько')}${num('ovRadarKm','… якщо ціль ближче, км',3,50,1)}${num('ovRadarSize','… розмір радара, % ширини екрана',30,100,5)}
     ${cfg.overlay && !NATIVE.overlayAllowed() ? '<div class="row"><span style="color:#ffb347">Потрібен дозвіл «Поверх інших програм»</span><button class="btn" id="ovPerm">Дозволити</button></div>' : ''}` : ''}
   ${sel('oblastClear','🔊 Озвучувати відбій',{mine:'Лише моєї області',all:'Усіх областей',off:'Ні'})}
   ${NATIVE ? chk('callQuiet','📵 Під час дзвінка — лише вібрація, без звуку й голосу') : ''}
