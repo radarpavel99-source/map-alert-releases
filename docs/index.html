@@ -138,7 +138,7 @@ const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   radarRange:2, rings:'5,10,15,20,25,30', ringStep:10, sweep:'dashed', labels:true, bg:'dark', names:true, courseKm:30,
   mapStyle:'dark', mapRange:3,
   privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
-  quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:true, overlayKm:50, ovRadar:true, ovRadarKm:15, ovRadarSize:95, mapAll:true, zoneRadar:true, groups:true, whereTo:true, turnAlert:true, pauseUntil:0, citySwipe:true, dirVib:false, voiceBtn:true, evLog:true, overlayAlpha:95,
+  quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:true, overlayKm:50, ovRadar:true, ovRadarKm:15, ovRadarSize:95, mapAll:true, zoneRadar:true, radarCounts:true, groups:true, whereTo:true, turnAlert:true, pauseUntil:0, citySwipe:true, dirVib:false, voiceBtn:true, evLog:true, overlayAlpha:95,
   redNight:false, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
   places:[], sounds:{ballistic:'siren',missile:'siren',uav:'beep',near:'siren',clear:'chime'}, vibTypes:true, batterySaver:true, batteryPct:15, shelterSince:0,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
@@ -735,6 +735,7 @@ function drawRadarCore(){
     ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(k.icon, x, y+5);
     ctx.fillStyle = '#d9b3ff'; ctx.font = '10px sans-serif'; ctx.fillText(`${k.place} · ${Math.round(k.age)} хв`, x, y+18); ctx.globalAlpha = 1; }
   drawHeat(ctx, C, sc);
+  drawCounts(ctx, W, H);
   drawTrails(ctx, C, sc);
   // targets
   spots = [];
@@ -1694,6 +1695,34 @@ function evLogHtml(){
   return `<div class="card"><h3>🧾 Журнал за добу (${l.length})</h3>${l.length ? l.slice(0, 60).map(x => `<div style="padding:2px 0;font-size:14px"><span style="opacity:.6">${new Date(x[0]).toLocaleTimeString('uk-UA', {hour:'2-digit', minute:'2-digit'})}</span> ${esc(x[1])}</div>`).join('') : '<div class="note">Подій ще не було.</div>'}</div>`;
 }
 
+// ---------- target counts at the sides of the radar: all of Ukraine and my oblast ----------
+const CNT_GROUPS = [['uav','🛩 Шахеди'],['missile','🚀 Ракети'],['ballistic','☄ Балістика'],['kab','💣 КАБ'],['aircraft','✈ Авіація']];
+function cntGroup(t){ return t.type === 'cruise' ? 'missile' : CNT_GROUPS.some(g => g[0] === t.type) ? t.type : 'other'; }
+function targetOblast(t){
+  st.obCache = st.obCache || {}; const k = t.id + '|' + t.lat.toFixed(2) + t.lon.toFixed(2);
+  if (st.obCache[k] == null) st.obCache[k] = AREAS.oblasts ? (areaAt(t.lat, t.lon).okey || '') : '';
+  return st.obCache[k];
+}
+function targetCounts(){
+  const all = {}, mine = {}, me = cfg.lat != null && AREAS.oblasts ? areaAt(cfg.lat, cfg.lon) : {};
+  let na = 0, nm = 0;
+  for (const t of st.all) { const g = cntGroup(t); all[g] = (all[g] || 0) + 1; na++;
+    if (me.okey && targetOblast(t) === me.okey) { mine[g] = (mine[g] || 0) + 1; nm++; } }
+  return {all, mine, na, nm, ob: (me.oblast || '').replace(' область', '')};
+}
+function drawCounts(ctx, W, H){
+  if (!cfg.radarCounts) return;
+  const c = targetCounts();
+  const box = (x, align, title, n, by) => {
+    const lines = [[title, '#9fe8b0', 'bold 12px sans-serif'], [String(n), n ? '#ffd60a' : '#7CFC9A', 'bold 26px sans-serif'],
+      ...CNT_GROUPS.filter(g => by[g[0]]).map(g => [`${g[1]} ${by[g[0]]}`, '#fff', '12px sans-serif']), ...(by.other ? [[`Інші ${by.other}`, '#ddd', '12px sans-serif']] : [])];
+    ctx.save(); ctx.textAlign = align; ctx.shadowColor = '#000'; ctx.shadowBlur = 4; let y = 16;
+    for (const [t, col, f] of lines) { ctx.font = f; ctx.fillStyle = col; y += f.includes('26') ? 26 : 15; ctx.fillText(t, x, y); }
+    ctx.restore();
+  };
+  box(6, 'left', '🇺🇦 Україна', c.na, c.all);
+  box(W - 6, 'right', '📍 ' + (c.ob || 'Моя область'), c.nm, c.mine);
+}
 function settingsUI(){
   const S = $('setView');
   const num = (k,l,min,max,step=1) => `<div class="row"><span>${l}</span><input type="number" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${cfg[k]}"></div>`;
@@ -1731,6 +1760,7 @@ function settingsUI(){
   ${num('friendKm','Показувати цілі навколо друга, км',5,300)}
   ${num('courseKm','Довжина пунктиру курсу, км',5,150,5)}
   <h2>Карта</h2>
+  ${chk('radarCounts','🔢 Кількість цілей по боках радара: Україна і моя область')}
   ${chk('zoneRadar','🎯 «Ціль поруч» — міні-радар на прозорому фоні')}
   ${chk('mapAll','🗺 Показувати на карті всі цілі по Україні з курсом і траєкторією')}
   ${sel('mapStyle','Стиль карти',{dark:'Темна',light:'Світла',sat:'Супутник',topo:'Топографічна'})}
