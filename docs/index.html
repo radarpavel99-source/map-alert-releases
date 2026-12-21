@@ -140,7 +140,7 @@ const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   mapStyle:'dark', mapRange:3,
   privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
   quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:true, ovMode:'near', overlayKm:50, ovRadar:true, ovRadarKm:15, ovRadarSize:95, mapAll:true, zoneRadar:true, radarCounts:true, hourly:true, records:true, oblastBorders:true, oblastNames:true, raionCount:true, threatSector:true, fastNear:true, fastKm:30, noDup:true, autoDim:true, trip:false, tripKm:20, groups:true, whereTo:true, turnAlert:true, pauseUntil:0, citySwipe:true, dirVib:false, voiceBtn:true, evLog:true, overlayAlpha:95,
-  redNight:false, simpleMode:false, walkTimes:true, voiceByType:false, routeOn:false, routeTo:0, routeKm:10, nightCompare:true, replay:true, watchVib:false, cmpBatt:true, cmpBattPct:20, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
+  redNight:false, simpleMode:false, firstAidBtn:true, weekAuto:true, walkTimes:true, voiceByType:false, routeOn:false, routeTo:0, routeKm:10, nightCompare:true, replay:true, watchVib:false, cmpBatt:true, cmpBattPct:20, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
   places:[], sounds:{ballistic:'siren',missile:'siren',uav:'beep',near:'siren',clear:'chime'}, vibTypes:true, batterySaver:true, batteryPct:15, shelterSince:0,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem('cfg') || '{}'));
@@ -829,6 +829,7 @@ function quickToggles(){   // sound / voice / vibration on/off right on the rada
     (cfg.voiceBtn ? '<button id="micBtn" style="background:#1e3a8a;color:#fff">🎤 Команда</button>' : '') +
     (cfg.repeatBtn ? '<button id="rptBtn" style="background:#1e3a8a;color:#fff">🔁 Повторити</button>' : '') +
     (cfg.shelterCompass && cfg.shelters.length ? '<button id="cmpBtn" style="background:#14532d;color:#fff">🧭 До укриття</button>' : '') +
+    (cfg.firstAidBtn ? '<button id="faBtn" style="background:#9a3412;color:#fff">🩹 Перша допомога</button>' : '') +
     (cfg.famCheck ? '<button id="famBtn" style="background:#7c2d12;color:#fff">👨‍👩‍👧 Всі в укритті?</button>' : '') +
     (cfg.quickSay ? '<button id="saySt" style="background:#1e3a8a;color:#fff">🗣 Що поруч?</button>' : '') +
     (NATIVE && NATIVE.openApp && cfg.extApps ? '<button class="xapp" data-app="eppo" style="background:#0b4a8b;color:#fff">🛡 єППО</button><button class="xapp" data-app="fluger" style="background:#0b4a8b;color:#fff">🧭 Флюгер</button>' : '') +
@@ -842,6 +843,7 @@ function quickToggles(){   // sound / voice / vibration on/off right on the rada
   if ($('micBtn')) $('micBtn').onclick = listenVoice;
   if ($('cmpBtn')) $('cmpBtn').onclick = openCompass;
   if ($('famBtn')) $('famBtn').onclick = familyCheck;
+  if ($('faBtn')) $('faBtn').onclick = openGuide;
   Q.querySelectorAll('.xapp').forEach(b => b.onclick = () => NATIVE.openApp(b.dataset.app));
   if (st.focus) { Q.insertAdjacentHTML('afterbegin', `<button id="focusOff" style="background:#1e5fa8;color:#fff;flex-basis:100%">👤 Радар: ${esc(st.focus.name)} — ✕ повернутись до себе</button>`);
     $('focusOff').onclick = () => { st.focus = null; quickToggles(); renderAll(); drawRadar(); }; }
@@ -1239,6 +1241,11 @@ const GUIDE = [
   ['🛡 Укриття','<b>Правило двох стін</b>: між вами й вулицею — щонайменше дві стіни. Найкраще — підвал, паркінг, метро. Якщо укриття немає — коридор, ванна, подалі від вікон. Не стійте біля вікон і на балконі. Після вибуху не виходьте одразу — можуть бути повторні удари.'],
   ['🩸 Сильна кровотеча','1. Безпека: переконайтесь, що вам нічого не загрожує.<br>2. Сильно притисніть рану рукою або тканиною й не відпускайте.<br>3. Кровотеча з руки чи ноги не спиняється — <b>турнікет</b> на 5–7 см вище рани (не на суглоб), затягнути до зупинки кровотечі, записати час.<br>4. Викликати <b>103</b> або <b>112</b>.'],
   ['🔥 Опік','Охолоджуйте прохолодною (не крижаною) проточною водою 20 хв. Зніміть прикраси. Не відривайте одяг, що прилип. Не мажте олією чи кремом. Накрийте чистою плівкою або тканиною. Великий опік — <b>103</b>.'],
+  ['🫀 Не дихає (СЛР)','1. Перевірте реакцію й дихання 10 с.<br>2. Викличте <b>103/112</b>, увімкніть гучний звʼязок.<br>3. Натискання на центр грудей: <b>100–120 за хвилину</b>, глибина 5–6 см, руки прямі.<br>4. Не зупиняйтесь до приїзду медиків або поки людина не почне дихати.'],
+  ['💥 Контузія (вибухова травма)','Ознаки: дзвін у вухах, глухота, запаморочення, нудота, сплутаність. Виведіть у безпечне місце, покладіть, не давайте ходити самостійно. Кровотеча з вуха — не промивати, накрити чистою тканиною. Блювота або непритомність — покласти на бік. Обовʼязково до лікаря: наслідки можуть проявитись пізніше.'],
+  ['😰 Шок','Блідість, холодний піт, частий пульс, слабкість. Покладіть, підніміть ноги на 20–30 см (якщо немає травми ніг і таза), вкрийте, не давайте пити при травмі живота. Зупиніть кровотечу, викличте <b>103</b>.'],
+  ['🥶 Переохолодження','Перенесіть у тепле місце, зніміть мокрий одяг, загорніть у ковдру/термоковдру. Теплі солодкі напої, якщо людина притомна. Не розтирати снігом, не давати алкоголь.'],
+  ['👁 Травма ока','Не тріть і не виймайте уламки. Накрийте <b>обидва</b> ока чистою повʼязкою без тиску (щоб очі не рухались). Хімія в оці — промивати водою 15–20 хв.'],
   ['🦴 Перелом','Не вирівнюйте кінцівку. Зафіксуйте в тому положенні, в якому вона є (шина, дошка, згорнутий одяг), захопивши два сусідні суглоби. Холод через тканину. Відкритий перелом — спершу зупинити кровотечу.'],
   ['💤 Непритомність','Перевірте дихання 10 с. Дихає — покладіть на бік (стабільне положення), стежте. Не дихає — <b>112</b> і серцево-легенева реанімація: 30 натискань у центр грудної клітки (5–6 см, 100–120 на хв), за можливості 2 вдихи, без перерв до приїзду медиків.'],
   ['💥 Після вибуху','Відійдіть від уламків і будівель, що можуть обвалитися. Не торкайтесь невідомих предметів — повідомте <b>101</b> / <b>102</b>. Допомагайте постраждалим лише коли самі в безпеці. Повідомте рідним, що ви в порядку.'],
@@ -1905,7 +1912,12 @@ function cmpBattCheck(){
   if (!cfg.cmpBatt || !batt || batt.charging || !cfg.compass) return;
   if (batt.level * 100 <= cfg.cmpBattPct) { cfg.compass = false; save(); quickToggles(); banner(`🧭 Компас вимкнено: батарея ${Math.round(batt.level * 100)}%`, '#b45309'); }
 }
-setInterval(() => { try { simpleDraw(); routeCheck(); replayRec(); watchVib(); cmpBattCheck(); } catch(e) {} }, 3000);
+function weekAutoCheck(){   // Sunday evening: the week's report opens by itself once
+  const d = new Date(); if (!cfg.weekAuto || d.getDay() !== 0 || d.getHours() < 19) return;
+  const k = d.toISOString().slice(0, 10); if (localStorage.getItem('weekAutoDay') === k) return;
+  localStorage.setItem('weekAutoDay', k); weekReport(); say('Підсумок тижня готовий.');
+}
+setInterval(() => { try { weekAutoCheck(); simpleDraw(); routeCheck(); replayRec(); watchVib(); cmpBattCheck(); } catch(e) {} }, 3000);
 
 function settingsUI(){
   const S = $('setView');
@@ -2027,6 +2039,8 @@ function settingsUI(){
   <h2>Ще</h2>
   <h3>🆕 Нове</h3>
   ${chk('simpleMode','👵 Простий режим для батьків: лише «Тихо / Небезпека» і одна кнопка (вийти — утримати низ екрана 3 с)')}
+  ${chk('firstAidBtn','🩹 Кнопка «Перша допомога» на головному екрані')}
+  ${chk('weekAuto','📅 Щонеділі о 19:00 показувати звіт за тиждень')}
   ${chk('walkTimes','🚶 Час ходьби до укриттів')}
   <div class="row"><button class="btn alt" id="walkBtn">🛡 Укриття й час ходьби</button><button class="btn alt" id="replayBtn">▶ Відтворення ночі</button></div>
   ${chk('replay','📼 Записувати ніч для відтворення (раз на хвилину, лише на телефоні)')}
