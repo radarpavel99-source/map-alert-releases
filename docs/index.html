@@ -140,7 +140,7 @@ const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   mapStyle:'dark', mapRange:3,
   privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
   quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:true, ovMode:'near', overlayKm:50, ovRadar:true, ovRadarKm:15, ovRadarSize:95, mapAll:true, zoneRadar:true, radarCounts:true, hourly:true, records:true, oblastBorders:true, oblastNames:true, raionCount:true, threatSector:true, fastNear:true, fastKm:30, noDup:true, autoDim:true, trip:false, tripKm:20, groups:true, whereTo:true, turnAlert:true, pauseUntil:0, citySwipe:true, dirVib:false, voiceBtn:true, evLog:true, overlayAlpha:95,
-  redNight:false, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
+  redNight:false, simpleMode:false, walkTimes:true, voiceByType:false, routeOn:false, routeTo:0, routeKm:10, nightCompare:true, replay:true, watchVib:false, cmpBatt:true, cmpBattPct:20, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
   places:[], sounds:{ballistic:'siren',missile:'siren',uav:'beep',near:'siren',clear:'chime'}, vibTypes:true, batterySaver:true, batteryPct:15, shelterSince:0,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem('cfg') || '{}'));
@@ -308,7 +308,7 @@ function friendsCheck(list){
 }
 let frSearch = [];
 // ---------- shelters, quick messages, backup (all stored only on this device) ----------
-function shelterLine(){ const n = nearestShelter(); return n ? `\n🛡 Укриття: ${n.s.name} — ${fmtDist(n.d)} ${dirName(n.b)}` : ''; }
+function shelterLine(){ const n = nearestShelter(); return n ? `\n🛡 Укриття: ${n.s.name} — ${fmtDist(n.d)} ${dirName(n.b)}${cfg.walkTimes ? ` · 🚶 ~${walkMin(n.d)} хв` : ''}` : ''; }
 function nearestShelter(){
   if (cfg.lat == null || !cfg.shelters.length) return null;
   return cfg.shelters.map(s => ({s, d: dist(cfg.lat, cfg.lon, s.lat, s.lon), b: brg(cfg.lat, cfg.lon, s.lat, s.lon)})).sort((a,b) => a.d - b.d)[0];
@@ -464,7 +464,7 @@ function say(text){
   if (NATIVE && NATIVE.speak) return NATIVE.speak(text);
   try { const u = new SpeechSynthesisUtterance(text); u.lang = 'uk-UA';
     const v = speechSynthesis.getVoices().find(v => v.lang.startsWith('uk')) || speechSynthesis.getVoices().find(v => v.lang.startsWith('ru'));
-    if (v) u.voice = v; u.volume = Math.min(1, curVol * (cfg.voiceVol ?? 100) / 100); u.rate = +cfg.voiceRate || 1; u.pitch = +cfg.voicePitch || 1; speechSynthesis.speak(u); } catch(e){}
+    if (v) u.voice = v; if (cfg.voiceByType) u.pitch = (+cfg.voicePitch || 1) * (/баліст|ракет|КАБ/i.test(text) ? .75 : /шахед|БпЛА|дрон/i.test(text) ? 1.25 : 1); u.volume = Math.min(1, curVol * (cfg.voiceVol ?? 100) / 100); u.rate = +cfg.voiceRate || 1; if (!cfg.voiceByType) u.pitch = +cfg.voicePitch || 1; speechSynthesis.speak(u); } catch(e){}
 }
 function vib(p){ if (cfg.vibrate && navigator.vibrate) navigator.vibrate(p); }
 function banner(text, bg){ if (typeof evLog === 'function' && !/^(🔁|🎤|📍 Радар|✅ Прийнято)/.test(text)) evLog(text.replace(/\n/g, ' · ')); const b=$('banner'); b.textContent=text; b.style.background = bg || '#b00020'; b.style.display='block'; clearTimeout(b._t); b._t=setTimeout(()=>b.style.display='none',8000); b.onclick=()=>b.style.display='none'; }
@@ -1487,7 +1487,7 @@ function nightSummary(force){
   sheet('☀️ Підсумок ночі', `<div class="card" style="font-size:18px;line-height:1.7">
     🎯 Цілей біля вас (22:00–07:00): <b>${n}</b><br>
     ${minD != null ? `📏 Найближча відстань: <b>${minD.toFixed(1)} км</b><br>` : ''}
-    🛡 В укритті: <b>${shMin ? Math.floor(shMin/60) + ' год ' + shMin%60 + ' хв' : 'не було'}</b></div>
+    ${cfg.nightCompare && nightCompare(n) ? nightCompare(n) + '<br>' : ''}🛡 В укритті: <b>${shMin ? Math.floor(shMin/60) + ' год ' + shMin%60 + ' хв' : 'не було'}</b></div>
     <div class="note">Рахується лише на цьому пристрої. Детальніше — вкладка «Цілі» → календар.</div>`);
 }
 function nightMinTrack(){   // closest approach during the night, kept in memory
@@ -1822,6 +1822,91 @@ setInterval(() => { dimTick(); const f = fastWanted(); if (f !== st.fast) { st.f
 setTimeout(tripStart, 5000);
 document.addEventListener('click', e => { if (e.target && e.target.id === 'weekBtn') weekReport(); });
 
+// ---------- extras 7: simple mode, shelter walk times, voices by type, route home, night compare, replay, watch vibration, compass battery ----------
+const walkMin = d => Math.max(1, Math.round(d * 1.3 / 4.5 * 60));   // ~4.5 km/h with detours
+function sheltersWalkHtml(){
+  if (cfg.lat == null || !cfg.shelters.length) return '<div class="note">Укриттів ще немає — додайте їх у налаштуваннях («Місце»).</div>';
+  return cfg.shelters.map(s => ({s, d: dist(cfg.lat, cfg.lon, s.lat, s.lon)})).sort((a, b) => a.d - b.d)
+    .map(x => `<div class="row"><span>🛡 ${esc(x.s.name)}</span><b>🚶 ~${walkMin(x.d)} хв · ${fmtDist(x.d)}</b></div>`).join('');
+}
+function simpleDraw(){
+  let k = $('simple');
+  if (!cfg.simpleMode) { if (k) k.style.display = 'none'; return; }
+  if (!k) { k = document.createElement('div'); k.id = 'simple'; document.body.appendChild(k);
+    k.style.cssText = 'position:fixed;inset:0;z-index:3950;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;color:#fff;text-align:center;font-weight:900;user-select:none';
+    k.innerHTML = '<div id="smT" style="font-size:52px;line-height:1.15"></div><div id="smS" style="font-size:24px;font-weight:600"></div><button id="smB" style="font-size:30px;padding:26px 40px;border-radius:22px;border:0;background:#fff;color:#000;font-weight:900">✅ Я в укритті</button><div id="smX" style="position:absolute;bottom:14px;font-size:14px;opacity:.6">Утримуйте тут 3 с, щоб вийти</div>';
+    $('smB').onclick = () => shareText('Я в укритті 🛡 Зі мною все добре.');
+    let tm; $('smX').ontouchstart = $('smX').onmousedown = () => tm = setTimeout(() => { cfg.simpleMode = false; save(); simpleDraw(); }, 3000);
+    $('smX').ontouchend = $('smX').onmouseup = () => clearTimeout(tm); }
+  const near = st.all.filter(t => typeOn(t) && t.d <= cfg.attentionKm).sort((a, b) => a.d - b.d)[0];
+  k.style.display = 'flex'; k.style.background = near ? '#9b0000' : '#0d5a2a';
+  $('smT').textContent = near ? '⚠ НЕБЕЗПЕКА' : '✅ ТИХО';
+  $('smS').textContent = near ? `Іди в укриття!\n${tname(near)} — ${Math.round(near.d)} км` : 'Поруч загроз немає';
+  $('smB').style.display = near ? 'block' : 'none';
+}
+function segDist(p, a, b){   // km from point p to segment a-b (flat approximation, fine for < 300 km)
+  const kx = 111.32 * Math.cos(p[0] * D2R), ky = 110.57;
+  const ax = (a[1] - p[1]) * kx, ay = (a[0] - p[0]) * ky, bx = (b[1] - p[1]) * kx, by = (b[0] - p[0]) * ky;
+  const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy, u = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0;
+  return Math.hypot(ax + u * dx, ay + u * dy);
+}
+const routeSaid = {};
+function routeCheck(){
+  if (!cfg.routeOn || cfg.lat == null) return;
+  const to = cfg.places[+cfg.routeTo]; if (!to) return;
+  for (const t of st.all) { if (!typeOn(t)) continue;
+    const d = segDist([t.lat, t.lon], [cfg.lat, cfg.lon], [to.lat, to.lon]);
+    if (d <= cfg.routeKm && Date.now() - (routeSaid[t.id] || 0) > 600000) { routeSaid[t.id] = Date.now();
+      banner(`🛣 ${tname(t)} біля вашого маршруту до «${to.name}» — ${d.toFixed(0)} км від дороги`, '#b45309'); say(`Увага. ${tname(t)} біля вашого маршруту. ${Math.round(d)} кілометрів від дороги.`); } }
+}
+function nightCompare(n){   // tonight vs the average of earlier nights (from the on-device calendar)
+  let c = {}; try { c = JSON.parse(NATIVE && NATIVE.calData ? NATIVE.calData() : localStorage.getItem('cal') || '{}'); } catch(e) {}
+  const days = Object.keys(c).sort(), vals = [];
+  for (let i = 1; i < days.length - 1; i++) vals.push((c[days[i - 1]] || []).slice(22).reduce((a, b) => a + b, 0) + (c[days[i]] || []).slice(0, 7).reduce((a, b) => a + b, 0));
+  if (vals.length < 2) return '';
+  const avg = vals.reduce((a, b) => a + b, 0) / vals.length, mx = Math.max(...vals);
+  const w = n > avg * 1.3 ? 'неспокійніша за звичайну' : n < avg * 0.7 ? 'спокійніша за звичайну' : 'як зазвичай';
+  return `📊 Ця ніч ${w}: <b>${n}</b> проти середніх <b>${avg.toFixed(1)}</b> (рекорд ${mx}) за ${vals.length} ночей`;
+}
+function replayRec(){   // one frame a minute, last 14 h, only on this device
+  if (!cfg.replay || cfg.lat == null) return;
+  const r = JSON.parse(localStorage.getItem('replay') || '[]'), now = Date.now();
+  if (r.length && now - r[r.length - 1][0] < 55000) return;
+  r.push([now, st.all.filter(typeOn).map(t => [t.type, +t.lat.toFixed(3), +t.lon.toFixed(3)])]);
+  while (r.length && now - r[0][0] > 14 * 3600000) r.shift();
+  localStorage.setItem('replay', JSON.stringify(r));
+}
+function openReplay(){
+  const r = JSON.parse(localStorage.getItem('replay') || '[]');
+  if (r.length < 2) return sheet('▶ Відтворення ночі', '<div class="note">Ще немає запису. Програма записує положення цілей раз на хвилину (лише на телефоні).</div>');
+  sheet('▶ Відтворення ночі', `<canvas id="rpC" width="600" height="600" style="width:100%;background:#04140a;border-radius:12px"></canvas>
+    <div class="row"><span id="rpT"></span><input type="range" id="rpR" min="0" max="${r.length - 1}" value="0" style="flex:1"></div>
+    <div class="row"><button class="btn" id="rpP">⏸ Пауза</button><select id="rpS"><option value="80">Швидко</option><option value="250" selected>Нормально</option><option value="700">Повільно</option></select></div>`, () => {
+    const cv = $('rpC'), x = cv.getContext('2d'), C = 300, R = 290, rng = Math.max(cfg.radius * cfg.radarRange, 50), sc = R / rng;
+    let i = 0, play = true;
+    const draw = () => { x.clearRect(0, 0, 600, 600); x.strokeStyle = '#1f7a3a'; [.25, .5, .75, 1].forEach(k => { x.beginPath(); x.arc(C, C, R * k, 0, 7); x.stroke(); });
+      x.fillStyle = '#7CFC9A'; x.font = '14px sans-serif'; x.fillText(Math.round(rng) + ' км', C + 4, 16);
+      for (let j = Math.max(0, i - 10); j <= i; j++) r[j][1].forEach(([ty, la, lo]) => { const d = dist(cfg.lat, cfg.lon, la, lo); if (d > rng) return;
+        const b = brg(cfg.lat, cfg.lon, la, lo) * D2R; x.globalAlpha = j === i ? 1 : .15 + .05 * (10 - i + j);
+        x.fillStyle = ({uav:'#ffb020', missile:'#ff3b3b', cruise:'#ff3b3b', ballistic:'#ff00aa', kab:'#c084fc', aircraft:'#38bdf8'})[ty] || '#ffffff'; x.beginPath(); x.arc(C + Math.sin(b) * d * sc, C - Math.cos(b) * d * sc, j === i ? 6 : 3, 0, 7); x.fill(); });
+      x.globalAlpha = 1; x.fillStyle = '#fff'; x.beginPath(); x.arc(C, C, 5, 0, 7); x.fill();
+      $('rpT').textContent = new Date(r[i][0]).toLocaleTimeString('uk-UA', {hour: '2-digit', minute: '2-digit'}) + ` · цілей ${r[i][1].length}`; $('rpR').value = i; };
+    const step = () => { if (!$('rpC')) return; if (play) { i = (i + 1) % r.length; draw(); } setTimeout(step, +$('rpS').value); };
+    $('rpR').oninput = e => { i = +e.target.value; draw(); };
+    $('rpP').onclick = () => { play = !play; $('rpP').textContent = play ? '⏸ Пауза' : '▶ Далі'; };
+    draw(); setTimeout(step, 300); });
+}
+let watchLast = 0;
+function watchVib(){   // strong long vibration for «Ціль поруч» (watches mirror the phone notification)
+  if (!cfg.watchVib || svcOn() || Date.now() - watchLast < 60000) return;
+  if (st.all.some(t => typeOn(t) && t.d <= cfg.nearKm)) { watchLast = Date.now(); if (navigator.vibrate) navigator.vibrate([1000, 300, 1000, 300, 1000]); }
+}
+function cmpBattCheck(){
+  if (!cfg.cmpBatt || !batt || batt.charging || !cfg.compass) return;
+  if (batt.level * 100 <= cfg.cmpBattPct) { cfg.compass = false; save(); quickToggles(); banner(`🧭 Компас вимкнено: батарея ${Math.round(batt.level * 100)}%`, '#b45309'); }
+}
+setInterval(() => { try { simpleDraw(); routeCheck(); replayRec(); watchVib(); cmpBattCheck(); } catch(e) {} }, 3000);
+
 function settingsUI(){
   const S = $('setView');
   const num = (k,l,min,max,step=1) => `<div class="row"><span>${l}</span><input type="number" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${cfg[k]}"></div>`;
@@ -1940,6 +2025,19 @@ function settingsUI(){
   <h3>🧪 Навчання й памʼятка</h3>
   <div class="row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap"><button class="btn" id="drillBtn" style="background:#7c3aed">🧪 Навчальна тривога</button><button class="btn alt" id="memoBtn">🖨 Памʼятка для друку</button></div>
   <h2>Ще</h2>
+  <h3>🆕 Нове</h3>
+  ${chk('simpleMode','👵 Простий режим для батьків: лише «Тихо / Небезпека» і одна кнопка (вийти — утримати низ екрана 3 с)')}
+  ${chk('walkTimes','🚶 Час ходьби до укриттів')}
+  <div class="row"><button class="btn alt" id="walkBtn">🛡 Укриття й час ходьби</button><button class="btn alt" id="replayBtn">▶ Відтворення ночі</button></div>
+  ${chk('replay','📼 Записувати ніч для відтворення (раз на хвилину, лише на телефоні)')}
+  ${chk('nightCompare','📊 У підсумку ночі — порівняння з минулими ночами')}
+  ${chk('voiceByType','🎙 Різні голоси: ракети нижчим, шахеди вищим')}
+  ${chk('watchVib','⌚ Сильна довга вібрація «Ціль поруч» (для смарт-годинника)')}
+  ${chk('cmpBatt','🧭 Вимикати компас при низькій батареї')}
+  ${num('cmpBattPct','… коли заряд нижче, %',5,50,5)}
+  ${chk('routeOn','🛣 Попереджати, коли ціль біля маршруту')}
+  <div class="row"><span>… маршрут до</span><select data-k="routeTo">${cfg.places.map((p, i) => `<option value="${i}" ${+cfg.routeTo === i ? 'selected' : ''}>${esc(p.name)}</option>`).join('') || '<option>— додайте місце в «Мої місця» —</option>'}</select></div>
+  ${num('routeKm','… ближче до дороги, км',2,30,1)}
   ${chk('quickSay','🗣 Кнопка «Що поруч?» на радарі' + (NATIVE ? ' і у віджеті' : ''))}
   ${chk('confirmNear','⏰ «Ціль поруч» повторювати, поки не натисну «Я в безпеці»')}
   ${num('confirmSec','… повторювати кожні, сек',10,120,5)}
@@ -2038,6 +2136,7 @@ function settingsUI(){
   S.querySelectorAll('[data-snd]').forEach(el => el.onchange = () => { cfg.sounds[el.dataset.snd] = el.value; save(); });
   S.querySelectorAll('[data-tst]').forEach(el => el.onclick = () => { unlockAudio(); const g = el.dataset.tst, snd = cfg.sounds[g];
     if (NATIVE && NATIVE.testFeel) NATIVE.testFeel(g, snd); else { playSound(snd); vib(cfg.vibTypes ? VIBS[g] : [300,150,300]); } });
+  $('walkBtn').onclick = () => sheet('🛡 Укриття й час ходьби', sheltersWalkHtml()); $('replayBtn').onclick = openReplay;
   $('bkSave').onclick = saveBackup; $('bkLoad').onclick = () => $('bkFile').click();
   $('bkFile').onchange = e => e.target.files[0] && restoreBackup(e.target.files[0]);
   $('testBtn').onclick = () => { unlockAudio(); beep(2,1400); vib([300,100,300]); NATIVE && NATIVE.speak ? NATIVE.speak('Наближення цілі. Шахед. 20 кілометрів.') : say('Наближення цілі. Шахед. 20 кілометрів.'); };
