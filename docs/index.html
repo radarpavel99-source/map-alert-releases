@@ -823,7 +823,7 @@ function setTiles(){ if (!map) return; if (tileLayer) map.removeLayer(tileLayer)
   if (lab) labelLayer = L.tileLayer(lab, {maxZoom:18, pane:'overlayPane'}).addTo(map); }
 function quickToggles(){   // sound / voice / vibration on/off right on the radar screen
   const Q = $('qt'); if (!Q) return;
-  Q.innerHTML = [['sound','🔔 Звук'],['voice','🗣 Голос'],['vibrate','📳 Вібрація']].map(([k,l]) =>
+  Q.innerHTML = [['sound','🔔 Звук'],['voice','🗣 Голос'],['vibrate','📳 Вібрація'],['compass','🧭 Компас']].map(([k,l]) =>
     `<button data-q="${k}" class="${cfg[k] ? 'on' : ''}">${l} ${cfg[k] ? 'увімк' : 'вимк'}</button>`).join('') + `<button id="shBtn" style="background:${cfg.shelterSince ? '#1e5fa8' : '#14532d'};color:#fff">${cfg.shelterSince ? '🛡 ' + fmtHMS(Date.now() - cfg.shelterSince) + ' вийшов' : '🛡 Я в укритті'}</button>` +
     `<button id="pauseBtn" style="background:${paused() ? '#b45309' : '#334155'};color:#fff">${paused() ? '▶ Пауза до ' + new Date(cfg.pauseUntil).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}) : '⏸ Пауза 1 год'}</button>` +
     (cfg.voiceBtn ? '<button id="micBtn" style="background:#1e3a8a;color:#fff">🎤 Команда</button>' : '') +
@@ -845,7 +845,7 @@ function quickToggles(){   // sound / voice / vibration on/off right on the rada
   Q.querySelectorAll('.xapp').forEach(b => b.onclick = () => NATIVE.openApp(b.dataset.app));
   if (st.focus) { Q.insertAdjacentHTML('afterbegin', `<button id="focusOff" style="background:#1e5fa8;color:#fff;flex-basis:100%">👤 Радар: ${esc(st.focus.name)} — ✕ повернутись до себе</button>`);
     $('focusOff').onclick = () => { st.focus = null; quickToggles(); renderAll(); drawRadar(); }; }
-  Q.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { cfg[b.dataset.q] = !cfg[b.dataset.q]; save(); quickToggles();
+  Q.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { cfg[b.dataset.q] = !cfg[b.dataset.q]; save(); quickToggles(); if (b.dataset.q === 'compass') { if (cfg.compass) startCompass(); drawRadar(); }
     if (!cfg.sound || !cfg.voice) try { speechSynthesis.cancel(); } catch(e) {} });
 }
 // built-in place names (GeoNames, CC BY 4.0): no map server needed
