@@ -2140,7 +2140,7 @@ function tgDraw(){   // extra layers on the live map
 // smooth motion: move markers between updates along the course
 let tgMk = [];
 setInterval(() => { if (!cfg.tgSmooth || !map || !$('mapView').classList.contains('on') || !st.updated || replay) return;
-  const dt = Math.min(180, (Date.now() - st.updated) / 1000);
+  const dt = Math.min(30, (Date.now() - st.updated) / 1000);
   for (const {m, t} of tgMk) if (t.heading != null && t.speed) m.setLatLng(dest(t.lat, t.lon, t.heading, t.speed * dt / 3600)); }, 1000);
 // heat map in History
 function histHeat(){
