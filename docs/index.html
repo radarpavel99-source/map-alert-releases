@@ -106,6 +106,7 @@ body.dim #cv,body.dim .leaflet-container{filter:brightness(.55)}
     <section class="view" id="mapView"><div id="map"></div><div id="trkBar"></div></section>
     <section class="view" id="listView"></section>
     <section class="view" id="friendsView"></section>
+    <section class="view" id="histView"></section>
     <section class="view set" id="setView"></section>
   </main>
   <nav>
@@ -113,6 +114,7 @@ body.dim #cv,body.dim .leaflet-container{filter:brightness(.55)}
     <button data-v="mapView"><b>🗺</b>Карта</button>
     <button data-v="listView"><b>☰</b>Цілі</button>
     <button data-v="friendsView"><b>👥</b>Друзі</button>
+    <button data-v="histView"><b>🕘</b>Історія</button>
     <button data-v="setView"><b>⚙</b>Налаштування</button>
   </nav>
 </div>
@@ -140,7 +142,7 @@ const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   mapStyle:'dark', mapRange:3,
   privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
   quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:true, ovMode:'near', overlayKm:50, ovRadar:true, ovRadarKm:15, ovRadarSize:95, mapAll:true, zoneRadar:true, radarCounts:true, hourly:true, records:true, oblastBorders:true, oblastNames:true, raionCount:true, threatSector:true, fastNear:true, fastKm:30, noDup:true, autoDim:true, trip:false, tripKm:20, groups:true, whereTo:true, turnAlert:true, pauseUntil:0, citySwipe:true, dirVib:false, voiceBtn:true, evLog:true, overlayAlpha:95,
-  redNight:false, simpleMode:false, firstAidBtn:true, weekAuto:true, walkTimes:true, voiceByType:false, routeOn:false, routeTo:0, routeKm:10, nightCompare:true, replay:true, watchVib:false, cmpBatt:true, cmpBattPct:20, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
+  redNight:false, simpleMode:false, histOn:true, histKm:150, histDays:7, firstAidBtn:true, weekAuto:true, walkTimes:true, voiceByType:false, routeOn:false, routeTo:0, routeKm:10, nightCompare:true, replay:true, watchVib:false, cmpBatt:true, cmpBattPct:20, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
   places:[], sounds:{ballistic:'siren',missile:'siren',uav:'beep',near:'siren',clear:'chime'}, vibTypes:true, batterySaver:true, batteryPct:15, shelterSince:0,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem('cfg') || '{}'));
@@ -148,6 +150,7 @@ cfg.types = Object.assign({}, DEF.types, cfg.types || {});
 if (!cfg.zoneOnceSet) { cfg.zoneOnceSet = true; cfg.zoneRepeat = 0; }  // one-time: zone warning once per target
 if (!cfg.privacySet) { cfg.privacySet = true; cfg.privacy = true; }  // one-time: private by default
 if (!cfg.mapBgSet) { cfg.mapBgSet = true; if (cfg.bg === 'classic') { cfg.bg = 'dark'; cfg.names = true; } }  // one-time: map under the radar
+if (!cfg.mapV2) { cfg.mapV2 = true; cfg.mapAll = true; }   // one-time: every target on the map
 if (!cfg.ovV2) { cfg.ovV2 = true; cfg.overlay = true; cfg.ovRadar = true; cfg.ovAsked = false; }   // one-time: floating radar on for everyone
 if (!cfg.compassSet) { cfg.compassSet = true; cfg.compass = true; }  // one-time: turn compass mode on
 if (!cfg.trackStyleSet) { cfg.trackStyleSet = true; cfg.trackStyle = 'times'; }  // one-time: routes with start/end time
@@ -276,7 +279,7 @@ async function poll(){
     }
     st.all = list;
     st.near = list.filter(t => t.d <= cfg.radius);
-    alerts(); friendsCheck(list); placesCheck(); recordTracks(list); quickToggles();
+    alerts(); friendsCheck(list); placesCheck(); recordTracks(list); histRecord(list); quickToggles();
   } catch (e) { st.error = e.message; }
   renderAll();
 }
@@ -1919,6 +1922,87 @@ function weekAutoCheck(){   // Sunday evening: the week's report opens by itself
 }
 setInterval(() => { try { weekAutoCheck(); simpleDraw(); routeCheck(); replayRec(); watchVib(); cmpBattCheck(); } catch(e) {} }, 3000);
 
+// ---------- history: past alerts with flight routes (stored only on this device) ----------
+let HIST = {}; try { HIST = JSON.parse(localStorage.getItem('hist') || '{}'); } catch(e) {}
+let histSaved = 0;
+function histRecord(list){   // targets within histKm, one point a minute or on a turn, kept histDays days
+  if (!cfg.histOn || cfg.lat == null) return;
+  const now = Date.now();
+  for (const t of list) {
+    if (t.d > cfg.histKm && !HIST[t.id]) continue;
+    const h = HIST[t.id] = HIST[t.id] || {y: t.type, j: isJet(t) ? 1 : 0, n: tname(t), p: []};
+    const p = h.p, l = p[p.length - 1], b = p[p.length - 2];
+    const turn = l && b && Math.abs(((brg(b[1], b[2], l[1], l[2]) - brg(l[1], l[2], t.lat, t.lon) + 540) % 360) - 180) > 20;
+    if (!l || (dist(l[1], l[2], t.lat, t.lon) > 0.5 && (now - l[0] > 60e3 || turn)) || now - l[0] > 600e3)
+      p.push([now, +t.lat.toFixed(3), +t.lon.toFixed(3)]);
+  }
+  if (now - histSaved < 60e3) return;
+  histSaved = now; const cut = now - cfg.histDays * 864e5;
+  for (const id in HIST) { HIST[id].p = HIST[id].p.filter(q => q[0] >= cut); if (!HIST[id].p.length) delete HIST[id]; }
+  for (let k = 0; k < 5; k++) { try { localStorage.setItem('hist', JSON.stringify(HIST)); break; }
+    catch(e) { const ids = Object.keys(HIST).sort((a, b) => HIST[a].p[0][0] - HIST[b].p[0][0]); ids.slice(0, Math.ceil(ids.length / 4)).forEach(i => delete HIST[i]); } }
+}
+function histEpisodes(){
+  const log = JSON.parse(localStorage.getItem('alertLog') || '[]').map(x => ({a: x[0], b: x[1]}));
+  if (cfg.alertOn && cfg.alertStart) log.push({a: cfg.alertStart, b: Date.now(), now: true});
+  const cut = Date.now() - cfg.histDays * 864e5;
+  const eps = log.filter(e => e.b >= cut).reverse();
+  eps.push({a: Date.now() - 864e5, b: Date.now(), day: true});
+  eps.forEach(e => { e.ids = Object.keys(HIST).filter(id => HIST[id].p.some(q => q[0] >= e.a - 15 * 60e3 && q[0] <= e.b)); });
+  return eps;
+}
+let histMap = null, histLayer = null, histPlay = null;
+function renderHistory(){
+  const V = $('histView'); clearTimeout(histPlay); histPlay = null;
+  const fmt = ms => new Date(ms).toLocaleString('uk-UA', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
+  const eps = histEpisodes();
+  V.innerHTML = `<div style="padding:10px"><h2 style="margin:4px 0 8px">🕘 Історія тривог</h2>
+    ${cfg.histOn ? '' : '<div class="note" style="color:#ffb347">Запис вимкнено в налаштуваннях («Безпека» → «Історія»).</div>'}
+    ${eps.map((e, i) => `<div class="card" data-ep="${i}" style="cursor:pointer;${e.now ? 'border-color:#d62828' : ''}">
+      <b>${e.day ? '📅 Остання доба' : (e.now ? '🔴 Триває: ' : '🚨 ') + fmt(e.a)}</b>${e.day ? '' : ` — ${e.now ? 'зараз' : new Date(e.b).toLocaleTimeString('uk-UA', {hour: '2-digit', minute: '2-digit'})} · ${fmtDur(e.b - e.a)}`}
+      <div class="note">Маршрутів: ${e.ids.length}${e.ids.length ? ' · натисніть, щоб подивитись на карті' : ''}</div></div>`).join('')}
+    <div class="note">Маршрути записуються лише на цьому телефоні (цілі ближче ${cfg.histKm} км, ${cfg.histDays} днів) і лише коли програма відкрита або працює у фоні.</div></div>`;
+  V.querySelectorAll('[data-ep]').forEach(el => el.onclick = () => histShow(eps[+el.dataset.ep]));
+}
+function histShow(e){
+  const V = $('histView'); clearTimeout(histPlay);
+  V.innerHTML = `<div style="position:absolute;inset:0;display:flex;flex-direction:column">
+    <div style="display:flex;gap:6px;padding:6px;align-items:center;background:#061a0d"><button class="btn alt" id="hBack">← Назад</button>
+      <button class="btn" id="hPlay">▶ Як летіли</button><span id="hT" style="margin-left:auto;font-weight:700"></span></div>
+    <div id="hMap" style="flex:1"></div></div>`;
+  $('hBack').onclick = renderHistory;
+  if (histMap) { histMap.remove(); histMap = null; }
+  histMap = L.map('hMap', {zoomControl: false, attributionControl: false});
+  if (!cfg.privacy) L.tileLayer(MAP_TILES[cfg.mapStyle] || MAP_TILES.dark, {maxZoom: 18}).addTo(histMap);
+  else { $('hMap').style.background = '#0d1a12'; if (BASE && cfg.offlineMap) { const BaseLayer = L.GridLayer.extend({createTile(co){ const t = document.createElement('canvas'); t.width = t.height = 256; const g = t.getContext('2d');
+    const n = 2 ** co.z, sc = Math.min(2, Math.max(.6, (co.z - 6) / 3));
+    const P = ([lon, lat]) => [((lon + 180) / 360 * n - co.x) * 256, ((1 - Math.asinh(Math.tan(lat * D2R)) / Math.PI) / 2 * n - co.y) * 256];
+    drawBase(g, P, sc); return t; }}); new BaseLayer({maxZoom: 18}).addTo(histMap); } }
+  histLayer = L.layerGroup().addTo(histMap);
+  const hm = ms => new Date(ms).toLocaleTimeString('uk-UA', {hour: '2-digit', minute: '2-digit'});
+  const from = e.a - 15 * 60e3, to = e.b, all = [];
+  const draw = upto => { histLayer.clearLayers();
+    if (cfg.lat != null) { L.circleMarker([cfg.lat, cfg.lon], {radius: 6, color: '#fff', fillColor: '#1e88e5', fillOpacity: 1}).addTo(histLayer);
+      L.circle([cfg.lat, cfg.lon], {radius: cfg.radius * 1000, color: '#d62828', fill: false, dashArray: '6'}).addTo(histLayer); }
+    for (const id of e.ids) { const h = HIST[id]; if (!h) continue;
+      const pts = h.p.filter(q => q[0] >= from && q[0] <= Math.min(to, upto)); if (!pts.length) continue;
+      const col = h.j ? TYPE_COLORS.jet : (TYPE_COLORS[h.y] || '#fff'), line = col === '#000000' ? '#f5f5f5' : col;
+      const ll = pts.map(q => [q[1], q[2]]); all.push(...ll);
+      L.polyline(ll, {color: '#000', weight: 5, opacity: .45, interactive: false}).addTo(histLayer);
+      L.polyline(ll, {color: line, weight: 2.5, opacity: .95}).addTo(histLayer).bindTooltip(`${h.n}: ${hm(pts[0][0])} → ${hm(pts[pts.length - 1][0])}`);
+      pts.forEach((q, i) => { if (i && i < pts.length - 1) L.circleMarker([q[1], q[2]], {radius: 2, color: line, weight: 1, fillOpacity: 1, interactive: false}).addTo(histLayer); });
+      L.circleMarker(ll[0], {radius: 4, color: '#fff', weight: 1.5, fillColor: line, fillOpacity: 1}).addTo(histLayer).bindTooltip(hm(pts[0][0]), {permanent: true, direction: 'left', className: 'tlbl'});
+      const z = pts[pts.length - 1], y = pts[pts.length - 2];
+      const ang = y ? brg(y[1], y[2], z[1], z[2]) : 0;
+      L.marker([z[1], z[2]], {icon: L.divIcon({className: '', html: `<div style="transform:rotate(${ang}deg);color:${line};font-size:18px;line-height:18px;text-shadow:0 0 3px #000">▲</div>`, iconSize: [18, 18], iconAnchor: [9, 9]})})
+        .addTo(histLayer).bindTooltip(`${h.n} · ${hm(z[0])}`, {permanent: true, direction: 'right', className: 'tlbl'}); }
+    $('hT').textContent = upto < to ? hm(upto) : `${e.ids.length} маршрутів`; };
+  draw(to);
+  if (all.length) histMap.fitBounds(L.latLngBounds(all).pad(.1)); else histMap.setView([cfg.lat ?? 49, cfg.lon ?? 31.5], 8);
+  $('hPlay').onclick = () => { clearTimeout(histPlay); let t = from; const step = (to - from) / 240;
+    const go = () => { t += step; draw(t); if (t < to) histPlay = setTimeout(go, 70); }; go(); };
+}
+
 function settingsUI(){
   const S = $('setView');
   const num = (k,l,min,max,step=1) => `<div class="row"><span>${l}</span><input type="number" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${cfg[k]}"></div>`;
@@ -2039,6 +2123,10 @@ function settingsUI(){
   <h2>Ще</h2>
   <h3>🆕 Нове</h3>
   ${chk('simpleMode','👵 Простий режим для батьків: лише «Тихо / Небезпека» і одна кнопка (вийти — утримати низ екрана 3 с)')}
+  <h3>🕘 Історія</h3>
+  ${chk('histOn','Записувати маршрути цілей для вкладки «Історія»')}
+  ${num('histKm','… цілі ближче, км',50,1000,50)}
+  ${num('histDays','… зберігати, днів',1,14,1)}
   ${chk('firstAidBtn','🩹 Кнопка «Перша допомога» на головному екрані')}
   ${chk('weekAuto','📅 Щонеділі о 19:00 показувати звіт за тиждень')}
   ${chk('walkTimes','🚶 Час ходьби до укриттів')}
@@ -2194,6 +2282,7 @@ function show(v){
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   if (v === 'mapView') { initMap(); setTimeout(() => { map.invalidateSize(); drawMap(); }, 50); }
   if (v === 'setView') settingsUI();
+  if (v === 'histView') renderHistory();
   if (v === 'friendsView') { friendsCheck(st.all); renderFriends(); }
   hideTip();
 }
