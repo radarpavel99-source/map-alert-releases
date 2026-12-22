@@ -1,0 +1,11 @@
+<!DOCTYPE html><html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Перевірка запису звуку</title>
+<style>body{margin:0;background:#04140a;color:#eafff0;font:17px Segoe UI,Arial,sans-serif;display:flex;justify-content:center}main{max-width:620px;padding:28px 20px}h1{font-size:25px}button,label.b{display:inline-block;background:#1f7a3a;color:#fff;border:0;border-radius:10px;padding:13px 20px;font:600 17px inherit;cursor:pointer}#r{margin-top:18px;padding:16px;border-radius:12px;background:#0b2416;font-size:19px;min-height:26px}.n{color:#9fbfa8;font-size:14px;line-height:1.5}input[type=range]{width:220px;vertical-align:middle}</style>
+<main><h1>🎤 Перевірити запис звуку</h1><p>Виберіть запис, наприклад звук шахеда, а програма покаже, чи впізнав би його датчик.</p>
+<p>Чутливість: <input type="range" id="s" min="0.6" max="1.6" step="0.1" value="1"> <b id="sv">1.0</b></p>
+<label class="b">📁 Вибрати файл<input type="file" id="f" accept="audio/*,video/*" hidden></label><div id="r">Файл не вибрано</div>
+<p class="n">Файл відкривається лише на цьому компʼютері й нікуди не надсилається. Перевіряються перші 10 хвилин.<br>Чутливість, що підійшла, запишіть у датчик командою <b>sens</b>. Більша чутливість дає більше хибних сигналів.<br>Музика й коментарі поверх звуку заважають розпізнаванню. Датчик помиляється, тож він не замінює офіційну тривогу.</p></main>
+<script src="lib/detect.js"></script><script>
+const $=i=>document.getElementById(i);let file=null,run=0;
+async function go(){if(!file)return;const me=++run;$('r').textContent='Слухаю…';try{const r=await soundCheckFile(file,+$('s').value,p=>{if(me===run)$('r').textContent='Слухаю… '+Math.round(p*100)+'%'});if(me===run)$('r').textContent=soundCheckText(r).join(' ')}catch(e){if(me===run)$('r').textContent='⚠ Не вдалося відкрити цей файл. Спробуйте MP3 або WAV.'}}
+$('f').onchange=()=>{file=$('f').files[0];go()};$('s').oninput=()=>{$('sv').textContent=(+$('s').value).toFixed(1)};$('s').onchange=go;
+</script></html>
