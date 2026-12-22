@@ -182,7 +182,7 @@ function kinematics(t){
   t.speed = null; t.est = true; t.closing = null; t.eta = null;
   if (h.length >= 2 && h[h.length-1][0] - h[0][0] >= 20) {
     const dt = (h[h.length-1][0] - h[0][0]) / 3600, sp = dist(h[0][1],h[0][2],h[h.length-1][1],h[h.length-1][2]) / dt;
-    if (sp >= 20 && sp <= 4000) { t.speed = sp; t.est = false; t.closing = (h[0][3] - h[h.length-1][3]) / dt; }
+    if (sp >= 20 && sp <= (isJet(t) ? 900 : {uav:350, fpv:250, kab:1500, aircraft:3000}[t.type] || 8000)) { t.speed = sp; t.est = false; t.closing = (h[0][3] - h[h.length-1][3]) / dt; }
   }
   if (t.speed == null) {
     t.speed = (isJet(t) ? TYPICAL_KMH.jet : TYPICAL_KMH[t.type]) || 150;
