@@ -142,7 +142,7 @@ const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   mapStyle:'dark', mapRange:3,
   privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
   quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:true, ovMode:'near', overlayKm:50, ovRadar:true, ovRadarKm:15, ovRadarSize:95, mapAll:true, zoneRadar:true, radarCounts:true, hourly:true, records:true, oblastBorders:true, oblastNames:true, raionCount:true, threatSector:true, fastNear:true, fastKm:30, noDup:true, autoDim:true, trip:false, tripKm:20, groups:true, whereTo:true, turnAlert:true, pauseUntil:0, citySwipe:true, dirVib:false, voiceBtn:true, evLog:true, overlayAlpha:95,
-  redNight:false, simpleMode:false, tgSmooth:true, tgForecast:true, tgGroups:true, tgCard:true, tgGone:true, tgRisk:true, mapType:'all', histOn:true, histKm:150, histDays:7, firstAidBtn:true, weekAuto:true, walkTimes:true, voiceByType:false, routeOn:false, routeTo:0, routeKm:10, nightCompare:true, replay:true, watchVib:false, cmpBatt:true, cmpBattPct:20, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
+  redNight:false, simpleMode:false, radarScan:true, radarFont:'12', tgSmooth:true, tgForecast:true, tgGroups:true, tgCard:true, tgGone:true, tgRisk:true, mapType:'all', histOn:true, histKm:150, histDays:7, firstAidBtn:true, weekAuto:true, walkTimes:true, voiceByType:false, routeOn:false, routeTo:0, routeKm:10, nightCompare:true, replay:true, watchVib:false, cmpBatt:true, cmpBattPct:20, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
   places:[], sounds:{ballistic:'siren',missile:'siren',uav:'beep',near:'siren',clear:'chime'}, vibTypes:true, batterySaver:true, batteryPct:15, shelterSince:0,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem('cfg') || '{}'));
@@ -493,7 +493,7 @@ function alerts(){
   if (fresh.length && cfg.enterAlert) {
     const t = fresh[0];
     signal(t.type);
-    banner(`⚠ ЦІЛЬ У ЗОНІ ${cfg.radius} км\n${tname(t)} — ${arrowTxt(brg(cfg.lat, cfg.lon, t.lat, t.lon))} ${t.d.toFixed(0)} км · ${fmtEta(t)}`);
+    evLog(`⚠ ЦІЛЬ У ЗОНІ ${cfg.radius} км · ${tname(t)} — ${arrowTxt(brg(cfg.lat, cfg.lon, t.lat, t.lon))} ${t.d.toFixed(0)} км · ${fmtEta(t)}`); boardOpen();
     notify('Загроза поруч', fresh.map(t => `${tname(t)} — ${t.d.toFixed(0)} км`).join('\n'));
   }
   if (cfg.approach) for (const t of st.all) {
@@ -503,7 +503,7 @@ function alerts(){
       st.said[t.id] = Date.now()/1000;
       signal(t.type);
       say(`Наближення цілі. ${tname(t)}. ${Math.round(t.d)} кілометрів.` + (t.eta != null ? ` Підліт приблизно ${Math.round(t.eta)} хвилин.` : ''));
-      banner(`⚠ НАБЛИЖЕННЯ ЦІЛІ\n${tname(t)} — ${arrowTxt(brg(cfg.lat, cfg.lon, t.lat, t.lon))} ${t.d.toFixed(0)} км · ${closingTxt(t)}\n${fmtSpeed(t)} · підліт ${fmtEta(t)}`);
+      evLog(`⚠ НАБЛИЖЕННЯ ЦІЛІ · ${tname(t)} — ${arrowTxt(brg(cfg.lat, cfg.lon, t.lat, t.lon))} ${t.d.toFixed(0)} км · ${fmtSpeed(t)} · підліт ${fmtEta(t)}`); boardOpen();
       notify('Наближення цілі', `${tname(t)} — ${t.d.toFixed(0)} км, ${fmtEta(t)}`);
     }
   }
@@ -523,30 +523,47 @@ function alerts(){
       curVol = (lvl === 2 ? cfg.volNear : cfg.volAttn) / 100;
       signal(lvl === 2 ? 'near' : t.type); if (lvl === 2) nearAlarm(t);
       if (lvl === 2 ? cfg.voiceNear : cfg.voiceAttn) say(lvl === 2 ? `Ціль поруч! ${tname(t)}. ${Math.round(t.d)} кілометри. Укриття!` : `Особлива увага. ${tname(t)}. ${Math.round(t.d)} кілометрів.`);
-      st.zoneHide = null;   // a new / closer target shows the live banner again
+      st.zoneHide = false;   // a new / closer target shows the live banner again
       notify(lvl === 2 ? 'ЦІЛЬ ПОРУЧ' : 'Особлива увага', `${tname(t)} — ${t.d.toFixed(1)} км`); curVol = 1;
   }
   st.zone = zTop;
-  liveZone(cfg.zoneOn ? st.all.filter(t => ok(t) && t.d <= cfg.attentionKm).sort((a,b) => a.d - b.d)[0] : null);
+  boardDraw(ok);
   const close = new Set(st.all.filter(t => t.d <= cfg.autoKm && typeOn(t)).map(t => t.id));
   if ([...close].some(id => !st.autoSeen.has(id))) show('radarView');
   st.autoSeen = close;
   st.lastD = Object.fromEntries(st.all.map(t => [t.id, t.d]));
 }
 
-// one live banner on a see-through background: the closest target in the zone, updated in place, gone when clear
-function liveZone(t){
+// one window for all target warnings on a see-through background: up to 10 targets, soonest arrival on top
+const BOARD_MAX = 10;
+function boardOpen(){ st.boardUntil = Date.now() + 30e3; st.zoneHide = false; }
+function boardList(ok){   // a target next to you is always first, then by time of arrival, then by distance
+  const lim = Math.max(cfg.radius, cfg.zoneOn ? cfg.attentionKm : 0), r = t => cfg.zoneOn && t.d <= cfg.nearKm ? 0 : t.eta != null ? 1 : 2;
+  return st.all.filter(t => ok(t) && t.d <= lim).sort((a,b) => r(a) - r(b) || (r(a) === 1 ? a.eta - b.eta : 0) || a.d - b.d);
+}
+function boardDraw(ok){
+  const l = boardList(ok), hot = cfg.zoneOn && l.some(t => t.d <= cfg.attentionKm);
+  liveZone(hot || Date.now() < (st.boardUntil || 0) ? l[0] : null, l);
+}
+function boardRest(l){   // the other targets, one line each
+  if (l.length < 2) return '';
+  return `<div style="font-weight:700;font-size:.92em;line-height:1.45;margin-top:4px;text-align:left">` + l.slice(1, BOARD_MAX).map(t => { const b = brg(cfg.lat, cfg.lon, t.lat, t.lon), c = tcol(t);
+    return `<div style="display:flex;gap:8px;color:#fff;white-space:nowrap"><span style="flex:0 0 12px;height:12px;align-self:center;border-radius:50%;background:${c};border:1.5px solid #fff"></span><span style="flex:1;overflow:hidden;text-overflow:ellipsis">${tname(t)}</span><span>${arrowTxt(b)} ${Math.round(b)}°</span><span>${t.d.toFixed(0)} км</span><span style="min-width:62px;text-align:right">${fmtEta(t)}</span></div>`; }).join('')
+    + (l.length > BOARD_MAX ? `<div style="color:#ddd">…і ще ${l.length - BOARD_MAX}</div>` : '') + '</div>';
+}
+function liveZone(t, l){
   const z = $('zoneLive'); if (!z) return;
-  if (!t || st.zoneHide === t.id) { z.style.display = 'none'; return; }
-  const lvl = t.d <= cfg.nearKm ? 2 : 1, col = lvl === 2 ? '#ff3b3b' : '#ffae3b';
+  if (!t || st.zoneHide) { z.style.display = 'none'; return; }
+  const lvl = !cfg.zoneOn ? 0 : t.d <= cfg.nearKm ? 2 : t.d <= cfg.attentionKm ? 1 : 0, col = lvl === 2 ? '#ff3b3b' : '#ffae3b', head = ['⚠ НАЙБЛИЖЧА', '🟠 УВАГА', '🔴 ЦІЛЬ ПОРУЧ'][lvl];
   z.style.display = 'block'; z.style.borderColor = col; z.style.color = col;
-  if (cfg.zoneRadar) {   // see-through mini radar + text, nothing hides the screen under it
-    z.style.display = 'flex'; z.style.alignItems = 'center'; z.style.gap = '10px'; z.style.textAlign = 'left'; z.style.padding = '0';
-    z.innerHTML = `<canvas id="zlR" width="260" height="260" style="width:130px;height:130px;flex:0 0 130px"></canvas><div style="flex:1;text-shadow:0 0 4px #000,0 0 4px #000,0 0 2px #000">
-      <div style="font-size:1.15em">${lvl === 2 ? '🔴 ЦІЛЬ ПОРУЧ' : '🟠 УВАГА'}</div>
+  z.style.background = 'rgba(0,12,6,.55)';   // see-through veil, so the text is not lost on a busy map
+  if (cfg.zoneRadar && !$('radarView').classList.contains('on')) {   // (the radar tab already shows the big radar) see-through mini radar + text, nothing hides the screen under it
+    z.style.textAlign = 'left'; z.style.padding = '6px 8px';
+    z.innerHTML = `<div style="display:flex;align-items:center;gap:10px"><canvas id="zlR" width="260" height="260" style="width:130px;height:130px;flex:0 0 130px"></canvas><div style="flex:1;text-shadow:0 0 4px #000,0 0 4px #000,0 0 2px #000">
+      <div style="font-size:1.15em">${head}</div>
       <div style="color:#fff;font-size:1.25em">${tname(t)}</div>
       <div style="color:#fff;font-size:1.4em"><b>${arrowTxt(brg(cfg.lat, cfg.lon, t.lat, t.lon))} ${t.d.toFixed(1)} км</b></div>
-      <div style="color:#fff;font-weight:400">${closingTxt(t)}${t.eta != null ? ' · підліт ' + fmtEta(t) : ''}${whereTxt(t)}</div></div>`;
+      <div style="color:#fff;font-weight:400">${closingTxt(t)}${t.eta != null ? ' · підліт ' + fmtEta(t) : ''}${whereTxt(t)}</div></div></div>${boardRest(l)}`;
     const c = $('zlR').getContext('2d'), R0 = 124, C0 = 130, rng = Math.max(cfg.attentionKm * 1.5, t.d * 1.3);
     c.clearRect(0, 0, 260, 260); c.lineWidth = 3; c.strokeStyle = col; c.shadowColor = '#000'; c.shadowBlur = 4;
     c.beginPath(); c.arc(C0, C0, R0, 0, 7); c.stroke(); c.lineWidth = 1.5; c.strokeStyle = '#7CFC9A';
@@ -563,11 +580,11 @@ function liveZone(t){
     z.onclick = () => { st.zoneHide = t.id; z.style.display = 'none'; };
     return;
   }
-  z.style.textAlign = 'center'; z.style.padding = '';
-  z.innerHTML = `<div style="font-size:1.15em">${lvl === 2 ? '🔴 ЦІЛЬ ПОРУЧ — УКРИТТЯ!' : '🟠 ОСОБЛИВА УВАГА'}</div>
+  z.style.textAlign = 'center'; z.style.padding = '6px 8px';
+  z.innerHTML = `<div style="font-size:1.15em">${['⚠ НАЙБЛИЖЧА', '🟠 ОСОБЛИВА УВАГА', '🔴 ЦІЛЬ ПОРУЧ — УКРИТТЯ!'][lvl]}</div>
     <div style="color:#fff">${tname(t)} — <b>${arrowTxt(brg(cfg.lat, cfg.lon, t.lat, t.lon))} ${t.d.toFixed(1)} км</b> · ${closingTxt(t)}</div>
     <div style="color:#fff;font-weight:400">${fmtSpeed(t)}${t.eta != null ? ' · підліт ' + fmtEta(t) : ''}</div>
-    <div style="color:#ddd;font-weight:400;font-size:.85em">${(t.locality || t.region || '').replace(/[<>&]/g,'')}${shelterLine().replace(/\n/g,' ')}</div>`;
+    <div style="color:#ddd;font-weight:400;font-size:.85em">${(t.locality || t.region || '').replace(/[<>&]/g,'')}${shelterLine().replace(/\n/g,' ')}</div>${boardRest(l)}`;
   z.onclick = () => { st.zoneHide = t.id; z.style.display = 'none'; };
 }
 
@@ -694,40 +711,46 @@ function drawRadarCore(){
   for (const sh of cfg.shelters) {   // my shelters
     const d = dist(cfg.lat, cfg.lon, sh.lat, sh.lon), a = (brg(cfg.lat, cfg.lon, sh.lat, sh.lon) - rot())*D2R, r = Math.min(d*R/rng, R-8);
     ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🛡', C[0] + Math.sin(a)*r, C[1] - Math.cos(a)*r + 5); }
-  ctx.lineWidth = 1; ctx.strokeStyle = '#1f7a3a'; ctx.fillStyle = '#3fbf6a'; ctx.font = '10px monospace'; ctx.textAlign = 'left';
+  ctx.lineWidth = 1; ctx.strokeStyle = '#1f7a3a'; ctx.textAlign = 'left';
+  const FS = Math.max(9, Math.min(18, +cfg.radarFont || 12)), nums = [];
   const rl = rings(rng), every = Math.floor(rl.length/12) + 1;
   rl.forEach((km,i) => { const r = km*sc; if (r < 6) return; ctx.lineWidth = (km===10||km===30||km%50===0) ? 2 : 1;
-    ctx.beginPath(); ctx.arc(C[0],C[1],r,0,7); ctx.stroke(); if (i%every===0||km===10||km===30) ctx.fillText(km, C[0]+3, C[1]-r+11); });
+    ctx.beginPath(); ctx.arc(C[0],C[1],r,0,7); ctx.stroke(); if (r > 24 && !nums.some(n => Math.abs(n[1] - r) < FS + 5)) nums.push([km, r]); });
   ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(C[0],C[1],R,0,7); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(C[0]-R,C[1]); ctx.lineTo(C[0]+R,C[1]); ctx.moveTo(C[0],C[1]-R); ctx.lineTo(C[0],C[1]+R); ctx.stroke();
   if (cfg.degGrid) {   // degree grid: ticks every 5°, numbers and faint spokes every 30°
-    ctx.save(); ctx.strokeStyle = '#7CFC9A'; ctx.fillStyle = '#9fe8b0'; ctx.font = '9px sans-serif'; ctx.textAlign = 'center';
+    ctx.save(); ctx.strokeStyle = '#7CFC9A'; ctx.fillStyle = '#9fe8b0'; ctx.textAlign = 'center';
     for (let d = 0; d < 360; d += 5) {
       const a = (d - rot())*D2R, sx = Math.sin(a), cy = -Math.cos(a), len = d % 30 === 0 ? 9 : d % 10 === 0 ? 6 : 3;
       ctx.globalAlpha = d % 10 === 0 ? .8 : .45; ctx.lineWidth = d % 30 === 0 ? 1.5 : 1;
       ctx.beginPath(); ctx.moveTo(C[0]+sx*R, C[1]+cy*R); ctx.lineTo(C[0]+sx*(R-len), C[1]+cy*(R-len)); ctx.stroke();
       if (d % 30 === 0) {
         ctx.globalAlpha = .18; ctx.setLineDash([2,4]); ctx.beginPath(); ctx.moveTo(C[0],C[1]); ctx.lineTo(C[0]+sx*(R-9), C[1]+cy*(R-9)); ctx.stroke(); ctx.setLineDash([]);
-        if (d % 90) { ctx.globalAlpha = .85; ctx.fillText(d, C[0]+sx*(R-17), C[1]+cy*(R-17)+3); }
+        if (d % 90) { ctx.globalAlpha = 1; otx(ctx, d + '°', C[0]+sx*(R-20), C[1]+cy*(R-20)+4, '#fff', FS - 1); }
       }
     }
     ctx.restore();
     if (cfg.compass && compass != null) { ctx.fillStyle = '#ffd60a'; ctx.beginPath(); ctx.moveTo(C[0], C[1]-R+1); ctx.lineTo(C[0]-6, C[1]-R-9); ctx.lineTo(C[0]+6, C[1]-R-9); ctx.fill(); }
   }
-  ctx.fillStyle = '#7CFC9A'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
-  [['Пн',0],['Сх',90],['Пд',180],['Зх',270]].forEach(([l,a0]) => { const a = (a0 - rot())*D2R; ctx.fillStyle = l === 'Пн' ? '#ff6b6b' : '#7CFC9A';
-    ctx.fillText(l, C[0]+Math.sin(a)*(R+11), C[1]-Math.cos(a)*(R+11)+4); });
+  for (const [km, r] of nums) { ctx.textAlign = 'left'; otx(ctx, km, C[0]+4, C[1]-r+FS+1, '#8dffb0', FS - 1); }
+  ctx.textAlign = 'center';   // eight sides of the world
+  [['Пн',0],['ПнСх',45],['Сх',90],['ПдСх',135],['Пд',180],['ПдЗх',225],['Зх',270],['ПнЗх',315]].forEach(([l,a0]) => { const a = (a0 - rot())*D2R, r = a0 % 90 ? R + 15 : R + 10;
+    otx(ctx, l, Math.max(9, Math.min(W - 9, C[0]+Math.sin(a)*r)), C[1]-Math.cos(a)*r+5, a0 ? '#a8ffbf' : '#ff8a8a', a0 % 90 ? FS - 1 : FS + 1); });
   if (cfg.compass) { ctx.fillStyle = compass == null ? '#888' : '#7CFC9A'; ctx.font = '11px sans-serif'; ctx.textAlign = 'right';
     ctx.fillText(compass == null ? 'компас: немає датчика' : `▲ ${Math.round(compass)}°`, W-6, 14); ctx.textAlign = 'center'; }
   ctx.strokeStyle = '#d62828'; ctx.lineWidth = 2; ctx.setLineDash([6,4]); ctx.beginPath(); ctx.arc(C[0],C[1],cfg.radius*sc,0,7); ctx.stroke(); ctx.setLineDash([]);
   if (cfg.zoneOn) [[cfg.attentionKm,'255,159,28',2],[cfg.nearKm,'255,40,40',3]].forEach(([km,rgb,w]) => { const r = km*sc; if (r < 4) return;
     ctx.fillStyle = `rgba(${rgb},${rgb.startsWith('255,40') ? .25 : .14})`; ctx.beginPath(); ctx.arc(C[0],C[1],r,0,7); ctx.fill();
-    ctx.strokeStyle = `rgb(${rgb})`; ctx.lineWidth = w; ctx.stroke(); ctx.fillStyle = `rgb(${rgb})`; ctx.font = 'bold 10px monospace'; ctx.fillText(km, C[0]+r*.72, C[1]+r*.72+10); });
+    ctx.strokeStyle = `rgb(${rgb})`; ctx.lineWidth = w; ctx.stroke(); if (r > 20) otx(ctx, km, C[0]+r*.72, C[1]+r*.72+10, `rgb(${rgb})`, FS - 1); });
   // sweep
+  const scan = cfg.radarScan && cfg.sweep !== 'none', shown = scan ? scanUpdate() : st.all, tNow = Date.now();
   const a = sweepA*D2R, ex = C[0]+Math.sin(a)*R, ey = C[1]-Math.cos(a)*R;
-  if (cfg.sweep === 'line' || cfg.sweep === 'dashed') { ctx.strokeStyle = cfg.sweep==='line' ? '#1e5a32' : '#28703c'; ctx.lineWidth = 1;
+  if (scan) { ctx.save(); ctx.lineWidth = 2;   // beam with a soft tail
+    for (let i = 0; i < 24; i++) { ctx.fillStyle = `rgba(80,230,130,${.2 * (1 - i / 24) ** 1.6})`; ctx.beginPath(); ctx.moveTo(C[0], C[1]); ctx.arc(C[0], C[1], R, a - Math.PI/2 - (i + 1)*.03, a - Math.PI/2 - i*.03); ctx.fill(); }
+    ctx.strokeStyle = '#7dffa8'; if (cfg.sweep === 'dashed') ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(C[0],C[1]); ctx.lineTo(ex,ey); ctx.stroke(); ctx.restore(); }
+  else if (cfg.sweep === 'line' || cfg.sweep === 'dashed') { ctx.strokeStyle = cfg.sweep==='line' ? '#1e5a32' : '#28703c'; ctx.lineWidth = 1;
     if (cfg.sweep==='dashed') ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(C[0],C[1]); ctx.lineTo(ex,ey); ctx.stroke(); ctx.setLineDash([]); }
-  if (cfg.sweep === 'trail') for (let i=0;i<8;i++){ ctx.fillStyle = `rgba(40,160,80,${0.12-i*0.014})`; ctx.beginPath(); ctx.moveTo(C[0],C[1]);
+  if (!scan && cfg.sweep === 'trail') for (let i=0;i<8;i++){ ctx.fillStyle = `rgba(40,160,80,${0.12-i*0.014})`; ctx.beginPath(); ctx.moveTo(C[0],C[1]);
     ctx.arc(C[0],C[1],R,a-Math.PI/2-(i+1)*0.05,a-Math.PI/2-i*0.05); ctx.fill(); }
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(C[0],C[1],4,0,7); ctx.fill();
   // friends and own places on the radar
@@ -748,10 +771,12 @@ function drawRadarCore(){
   drawTrails(ctx, C, sc);
   // targets
   spots = [];
-  for (const t of st.all) {
+  for (const t of shown) {
     if (t.d > rng) continue;
+    const age = scan ? (tNow - t.scan) / SCAN_MS : 1, fade = scan ? 1 - .4 * Math.min(1, age) : 1;
     const b = (brg(cfg.lat,cfg.lon,t.lat,t.lon) - rot())*D2R, x = C[0]+Math.sin(b)*t.d*sc, y = C[1]-Math.cos(b)*t.d*sc;
-    spots.push([x,y,t]);
+    spots.push([x,y,t.src || t]);
+    if (scan && age < .35) { ctx.strokeStyle = `rgba(150,255,190,${1 - age / .35})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 9 + age * 45, 0, 7); ctx.stroke(); }
     const col = tcol(t), near = t.d <= cfg.radius, s = near ? 7 : 5;
     if (t.heading != null) { const h = (t.heading - rot())*D2R, L = cfg.courseKm*sc; ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.setLineDash([5,4]);
       ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+Math.sin(h)*L, y-Math.cos(h)*L); ctx.stroke(); ctx.setLineDash([]);
@@ -760,13 +785,31 @@ function drawRadarCore(){
         ctx.fillStyle = col; ctx.font = '9px sans-serif'; ctx.textAlign = 'center';
         for (const [k,lb] of [[k5,'5хв'],[k10,'10хв']]) { const px = x+Math.sin(h)*k, py = y-Math.cos(h)*k; ctx.beginPath(); ctx.arc(px,py,2,0,7); ctx.fill(); ctx.fillText(lb, px, py-4); } }
 }
-    drawTarget(ctx, x, y, t, s, col, (near || col === '#000000') ? '#fff' : null, near ? 2 : 1);
+    ctx.globalAlpha = fade; drawTarget(ctx, x, y, t, s, scan && age < .1 ? '#ffffff' : col, (near || col === '#000000') ? '#fff' : null, near ? 2 : 1); ctx.globalAlpha = 1;
     if (st.sel === t.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x,y,s+5,0,7); ctx.stroke(); }
-    if (cfg.labels) { ctx.fillStyle = tcolTxt(t); ctx.font = '10px sans-serif'; ctx.textAlign = 'left';
-      ctx.fillText(`${t.title || ''} ${t.d.toFixed(0)} км`, x+9, y-6); ctx.fillText(`${fmtSpeed(t)} · ${fmtEta(t)}`, x+9, y+6); }
+    if (cfg.labels) { const right = x > C[0] + R * .15, lx = x + (right ? -12 : 12), lc = col === '#000000' ? '#fff' : col === '#ff1f1f' ? '#ff9a9a' : col, b0 = brg(cfg.lat, cfg.lon, t.lat, t.lon);
+      ctx.textAlign = right ? 'right' : 'left'; ctx.globalAlpha = scan ? 1 - .2 * Math.min(1, age) : 1;
+      otx(ctx, `${tname(t)} ${t.d.toFixed(0)} км`, lx, y - FS * .5, lc, FS); otx(ctx, `${arrowTxt(b0).split(' ')[1]} ${Math.round(b0)}° · ${fmtEta(t)}`, lx, y + FS * .7, lc, FS - 1); ctx.globalAlpha = 1; }
   }
 }
-function tick(){ sweepA = (sweepA + 3) % 360; if ($('radarView').classList.contains('on')) drawRadar(); requestAnimationFrame(tick); }
+function otx(c, text, x, y, col, size){   // bold text with a dark outline, readable on any background
+  c.font = `bold ${size}px sans-serif`; c.lineJoin = 'round'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(0,10,5,.92)'; c.strokeText(text, x, y); c.fillStyle = col; c.fillText(text, x, y); }
+// like a real radar: a mark is refreshed only when the beam passes over it (drawing only, warnings do not wait)
+const SCAN_MS = 4000; let contacts = {}, scanPrev = 0, scanPlace = '';
+function scanUpdate(){
+  const now = Date.now(), span = (sweepA - scanPrev + 360) % 360, place = cfg.lat + ',' + cfg.lon, first = place !== scanPlace, ids = new Set();
+  if (first) { contacts = {}; scanPlace = place; }
+  const dt = Math.min(30, Math.max(0, now - (st.updated || now)) / 1000);
+  for (const t of st.all) { ids.add(t.id); const old = contacts[t.id];
+    const [la, lo] = cfg.tgSmooth && t.heading != null && t.speed ? dest(t.lat, t.lon, t.heading, t.speed * dt / 3600) : [t.lat, t.lon];
+    const off = (brg(cfg.lat, cfg.lon, la, lo) - rot() - scanPrev + 720) % 360;
+    if (first || off < span || (!old && t.d <= cfg.radius) || (old && now - old.scan > SCAN_MS * 1.3))   // new target in my zone: at once
+      contacts[t.id] = {...t, lat: la, lon: lo, d: dist(cfg.lat, cfg.lon, la, lo), scan: now, src: t}; }
+  for (const id in contacts) if (!ids.has(id)) delete contacts[id];
+  scanPrev = sweepA; return Object.values(contacts);
+}
+let tickT = 0;
+function tick(ts){ const el = Math.min(200, (ts || 0) - tickT); tickT = ts || 0; sweepA = (sweepA + 360 * Math.max(0, el) / SCAN_MS) % 360; if ($('radarView').classList.contains('on')) drawRadar(); requestAnimationFrame(tick); }
 cv.addEventListener('click', e => {
   const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
   const best = spots.reduce((b,p) => { const d = (p[0]-x)**2+(p[1]-y)**2; return d < b[0] ? [d,p] : b; }, [1e9,null]);
@@ -913,15 +956,16 @@ function pickPlaces(list, fit, max){   // biggest first, skip ones that would ov
 }
 function drawPlaceNames(ctx, C, R, rng){
   const sc = R / rng, cl = Math.cos(cfg.lat*D2R), a = -rot()*D2R, ca = Math.cos(a), sa = Math.sin(a);
-  ctx.save(); ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+  const fs = Math.max(9, Math.min(18, +cfg.radarFont || 12)) - 1;
+  ctx.save(); ctx.font = `bold ${fs}px sans-serif`; ctx.textAlign = 'center';
   const picked = pickPlaces(PLACES, p => {
     const dx = (p[2]-cfg.lon)*cl*111.32*sc, dy = -(p[1]-cfg.lat)*110.57*sc;
     const x = C[0] + dx*ca - dy*sa, y = C[1] + dx*sa + dy*ca;
     if ((x-C[0])**2 + (y-C[1])**2 > (R-12)**2) return null;
-    const w = ctx.measureText(p[0]).width/2 + 3; return [x-w, y-14, x+w, y+3, x, y];
-  }, 28);
+    const w = ctx.measureText(p[0]).width/2 + 5; if (Math.hypot(Math.abs(x-C[0]) + w, y-C[1]) > R - 6) return null; return [x-w, y-fs-6, x+w, y+4, x, y];
+  }, 20);
   for (const [p, b] of picked) { const [x, y] = [b[4], b[5]];
-    ctx.fillStyle = '#cfe8d6'; ctx.beginPath(); ctx.arc(x, y, 1.6, 0, 7); ctx.fill();
+    ctx.fillStyle = '#eafff0'; ctx.beginPath(); ctx.arc(x, y, 1.6, 0, 7); ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText(p[0], x, y-4); ctx.fillText(p[0], x, y-4); }
   ctx.restore();
 }
@@ -2187,6 +2231,8 @@ function settingsUI(){
   ${sel('trackStyle','Вигляд маршрутів цілей',{fade:'Хвіст, що згасає',line:'Суцільна лінія',dots:'Лінія з точками',times:'Лінія з часом початку й кінця'})}
   <div class="note" style="color:#9fe8b0">🔒 <b>Режим приватності</b>: без карт з інтернету. Ваше місце, друзі й маршрути нікуди не передаються; програма лише завантажує загальний список цілей і тривог (без ваших координат). Назви населених пунктів вбудовані (GeoNames, CC BY 4.0).</div>
   ${chk('privacy','Режим приватності (без онлайн-карт)')}
+  ${chk('radarScan','📡 Цілі оновлюються, коли проходить лінія (як справжній радар)')}
+  ${sel('radarFont','🔤 Шрифт на радарі',{10:'Дрібний',12:'Звичайний',14:'Великий',16:'Дуже великий'})}
   ${chk('degGrid','Градусна сітка (0–360°)')}
   ${chk('compass','Радар за компасом (верх = куди дивиться телефон)')}
   <h3>Друзі</h3>
