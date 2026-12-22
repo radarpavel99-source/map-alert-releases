@@ -132,7 +132,7 @@ const API = 'https://neptun.in.ua/api/v1/threats';
 const SEARCH = 'https://neptun.in.ua/api/v1/settlements?q=';
 const NATIVE = window.Android || null;   // bridge in the Android app
 const TYPE_NAMES = {uav:'Шахед / БпЛА', jet:'Реактивний шахед', fpv:'FPV-дрон', missile:'Ракета', cruise:'Крилата ракета', ballistic:'Балістична ракета', kab:'КАБ', aircraft:'Літак', other:'Інші'};
-const TYPE_COLORS = {uav:'#000000', jet:'#ffd60a', fpv:'#fb8500', missile:'#ff1f1f', cruise:'#ff1f1f', ballistic:'#ff1f1f', kab:'#c77dff', aircraft:'#4cc9f0'};
+const TYPE_COLORS = {uav:'#000000', jet:'#ff1f1f', fpv:'#fb8500', missile:'#ff1f1f', cruise:'#ff1f1f', ballistic:'#ff1f1f', kab:'#c77dff', aircraft:'#4cc9f0'};
 const isJet = t => t.subtype === 'jet' || /реактив/i.test(t.title || '');
 const tcol = t => isJet(t) ? TYPE_COLORS.jet : (TYPE_COLORS[t.type] || '#fff');
 const tcolTxt = t => tcol(t) === '#000000' ? '#d0d0d0' : tcol(t);
@@ -555,10 +555,10 @@ function liveZone(t){
     c.fillStyle = '#ff6b6b'; c.font = 'bold 20px sans-serif'; c.textAlign = 'center'; c.fillText('Пн', C0, 22);
     for (const x of st.all) { if (!typeOn(x) || x.d > rng) continue;
       const a = (brg(cfg.lat, cfg.lon, x.lat, x.lon) - (typeof rot === 'function' ? rot() : 0)) * D2R, px = C0 + Math.sin(a) * x.d / rng * R0, py = C0 - Math.cos(a) * x.d / rng * R0;
-      if (x.heading != null) { const h = (x.heading - (typeof rot === 'function' ? rot() : 0)) * D2R; c.strokeStyle = tcol(x) === '#000000' ? '#ffd60a' : tcol(x); c.lineWidth = 2; c.setLineDash([5, 4]);
+      if (x.heading != null) { const h = (x.heading - (typeof rot === 'function' ? rot() : 0)) * D2R; c.strokeStyle = tcol(x) === '#000000' ? '#fff' : tcol(x); c.lineWidth = 2; c.setLineDash([5, 4]);
         c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.sin(h) * 40, py - Math.cos(h) * 40); c.stroke(); c.setLineDash([]); }
       c.fillStyle = '#fff'; c.beginPath(); c.arc(px, py, x.id === t.id ? 12 : 9, 0, 7); c.fill();
-      c.fillStyle = tcol(x) === '#000000' ? '#ffd60a' : tcol(x); c.beginPath(); c.arc(px, py, x.id === t.id ? 9 : 6, 0, 7); c.fill(); }
+      c.fillStyle = tcol(x); c.beginPath(); c.arc(px, py, x.id === t.id ? 9 : 6, 0, 7); c.fill(); }
     c.fillStyle = '#fff'; c.beginPath(); c.arc(C0, C0, 6, 0, 7); c.fill();
     z.onclick = () => { st.zoneHide = t.id; z.style.display = 'none'; };
     return;
