@@ -425,7 +425,7 @@ function renderFriends(){
   V.querySelectorAll('[data-map]').forEach(b => b.onclick = () => { const f = cfg.friends[b.dataset.map]; show('mapView'); setTimeout(() => map.setView([f.lat, f.lon], 10), 120); });
 }
 function withRaion(res){   // same-name villages: add the district and sort by oblast, district
-  res = res.slice(0,20); res.forEach(r => r.r = AREAS.raions ? areaAt(r.a, r.g).raion : '');
+  res = res.slice(0,40); res.forEach(r => r.r = AREAS.raions ? areaAt(r.a, r.g).raion : '');
   return res.sort((x,y) => (x.o + x.r).localeCompare(y.o + y.r, 'uk'));
 }
 const placeName = r => `${r.n} (${r.r ? r.r + ', ' : ''}${r.o})`;
@@ -1199,8 +1199,8 @@ function placesChips(){
 }
 function searchPlaces(q){   // offline search in the built-in list: the name you type is not sent anywhere
   q = q.trim().toLowerCase(); if (q.length < 2) return [];
-  return PLACES.filter(p => p[0].toLowerCase().startsWith(q)).sort((a,b) => b[3] - a[3]).slice(0, 12)
-    .map(p => ({n: p[0], lat: p[1], lon: p[2], o: (areaAt(p[1], p[2]).oblast || '')}));
+  return PLACES.filter(p => p[0].toLowerCase().startsWith(q)).sort((a,b) => (a[0].toLowerCase() !== q) - (b[0].toLowerCase() !== q) || b[3] - a[3]).slice(0, 40)
+    .map(p => { const w = areaAt(p[1], p[2]), r = w.raion || ''; return {n: p[0], lat: p[1], lon: p[2], o: [r && !/район$|^м\./i.test(r) ? r + ' район' : r, w.oblast || ''].filter((x, i, l) => x && l.indexOf(x) === i).join(', ')}; });
 }
 function placesHtml(){
   const ps = cfg.places || [];
@@ -1211,15 +1211,20 @@ function placesHtml(){
   <div class="row"><select id="plIcon" style="max-width:60px">${['🏠','🏢','👵','🏡','🏫','🏥','📍'].map(x => `<option>${x}</option>`).join('')}</select>
     <input type="text" id="plName" placeholder="Назва (Робота)" style="max-width:none;flex:1"></div>
   <div class="row"><input type="text" id="plQ" placeholder="Населений пункт" style="max-width:none;flex:1"><input type="number" id="plR" value="20" min="1" max="300" style="width:58px"> км</div>
-  <div id="plRes"></div>`;
+  <div id="plRes"></div><div style="margin:4px 0"><button class="btn alt" id="plFull">🌐 Немає в списку? Шукати всі села</button> <small style="opacity:.7">назва піде на neptun.in.ua</small></div>`;
 }
 function bindPlaces(S){
   const q = $('plQ'); if (!q) return;
-  q.oninput = () => { const res = searchPlaces(q.value);
+  const draw = res => {
     $('plRes').innerHTML = res.map((r,i) => `<div data-pi="${i}">${esc(r.n)}${r.o ? ' — ' + esc(r.o) : ''}</div>`).join('') || (q.value.trim().length > 1 ? '<div>Нічого не знайдено</div>' : '');
     $('plRes').querySelectorAll('[data-pi]').forEach(el => el.onclick = () => { const r = res[el.dataset.pi];
-      (cfg.places = cfg.places || []).push({name: $('plName').value.trim() || r.n, place: r.n, icon: $('plIcon').value, lat: r.lat, lon: r.lon, radius: +$('plR').value || 20, on: true});
+      (cfg.places = cfg.places || []).push({name: $('plName').value.trim() || r.n, place: r.o ? `${r.n} (${r.o})` : r.n, icon: $('plIcon').value, lat: r.lat, lon: r.lon, radius: +$('plR').value || 20, on: true});
       save(); settingsUI(); }); };
+  q.oninput = () => draw(searchPlaces(q.value));
+  $('plFull').onclick = async () => { const w = q.value.trim(); if (w.length < 2) return;
+    const res = await fetch(SEARCH + encodeURIComponent(w)).then(r => r.json()).catch(() => null);
+    if (!res) { $('plRes').innerHTML = '<div>Немає звʼязку, спробуйте ще раз</div>'; return; }
+    draw(withRaion(res).map(r => ({n: r.n, lat: r.a, lon: r.g, o: [r.r && !/район$|^м\./i.test(r.r) ? r.r + ' район' : r.r, r.o].filter(Boolean).join(', ')}))); };
   S.querySelectorAll('[data-pr]').forEach(el => el.onchange = () => { cfg.places[el.dataset.pr].radius = +el.value || 20; save(); });
   S.querySelectorAll('[data-po]').forEach(el => el.onchange = () => { cfg.places[el.dataset.po].on = el.checked; save(); });
   S.querySelectorAll('[data-pd]').forEach(el => el.onclick = () => { if (confirm('Видалити місце?')) { cfg.places.splice(+el.dataset.pd, 1); save(); settingsUI(); } });
