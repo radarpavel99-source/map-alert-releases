@@ -42,7 +42,7 @@ nav button.on{color:#fff}
 .card.near{border-color:var(--red);background:#2a0d0d}
 .fr-st{display:inline-block;padding:2px 8px;border-radius:8px;font-size:12px;font-weight:700;margin-left:6px}
 .fr-add{display:flex;gap:6px;margin:8px 10px}.fr-add input{flex:1;min-width:0;padding:8px;border-radius:8px;border:1px solid #2a5;background:#0b2414;color:#dfe}
-#trkBar{position:absolute;top:8px;left:8px;right:8px;z-index:1000;display:flex;gap:6px;justify-content:center}
+#trkBar{position:absolute;top:8px;left:8px;right:8px;z-index:1000;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 #trkBar button{background:#0b2414e6;color:#cfe;border:1px solid #2a5;border-radius:16px;padding:6px 10px;font-size:12px}#trkBar button.on{background:#1f7a3a;color:#fff}
 #qt{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 10px 0}#qt button{flex:1;background:#0b2414;color:#9ab;border:1px solid #234;border-radius:10px;padding:7px 4px;font-size:13px}#qt button.on{background:#1f7a3a;color:#fff;border-color:#2a5}
 .card h3{margin:0 0 4px;font-size:15px}
@@ -142,7 +142,7 @@ const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   mapStyle:'dark', mapRange:3,
   privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
   quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:true, ovMode:'near', overlayKm:50, ovRadar:true, ovRadarKm:15, ovRadarSize:95, mapAll:true, zoneRadar:true, radarCounts:true, hourly:true, records:true, oblastBorders:true, oblastNames:true, raionCount:true, threatSector:true, fastNear:true, fastKm:30, noDup:true, autoDim:true, trip:false, tripKm:20, groups:true, whereTo:true, turnAlert:true, pauseUntil:0, citySwipe:true, dirVib:false, voiceBtn:true, evLog:true, overlayAlpha:95,
-  redNight:false, simpleMode:false, histOn:true, histKm:150, histDays:7, firstAidBtn:true, weekAuto:true, walkTimes:true, voiceByType:false, routeOn:false, routeTo:0, routeKm:10, nightCompare:true, replay:true, watchVib:false, cmpBatt:true, cmpBattPct:20, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
+  redNight:false, simpleMode:false, tgSmooth:true, tgForecast:true, tgGroups:true, tgCard:true, tgGone:true, tgRisk:true, mapType:'all', histOn:true, histKm:150, histDays:7, firstAidBtn:true, weekAuto:true, walkTimes:true, voiceByType:false, routeOn:false, routeTo:0, routeKm:10, nightCompare:true, replay:true, watchVib:false, cmpBatt:true, cmpBattPct:20, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
   places:[], sounds:{ballistic:'siren',missile:'siren',uav:'beep',near:'siren',clear:'chime'}, vibTypes:true, batterySaver:true, batteryPct:15, shelterSince:0,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem('cfg') || '{}'));
@@ -280,7 +280,7 @@ async function poll(){
     }
     st.all = list;
     st.near = list.filter(t => t.d <= cfg.radius);
-    alerts(); friendsCheck(list); placesCheck(); recordTracks(list); histRecord(list); quickToggles();
+    alerts(); friendsCheck(list); placesCheck(); recordTracks(list); histRecord(list); tgGoneCheck(list); tgFollowCheck(list); quickToggles();
   } catch (e) { st.error = e.message; }
   renderAll();
 }
@@ -1000,8 +1000,10 @@ function drawTracks(){
 function trkBar(){
   const B = $('trkBar'); if (!B) return;
   B.innerHTML = [['live','🟢 Онлайн рух'],['off','Без хвостів']].map(([k,l]) => `<button data-tk="${k}" class="${cfg.tracks === k ? 'on' : ''}">${l}</button>`).join('')
-    + '<button id="tkHist">🕘 Історія</button>' + (replay ? `<button class="on" id="rpStop">⏹ ${new Date(replay.t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})}</button>` : '<button id="rpGo">▶ Повтор</button>');
+    + '<button id="tkHist">🕘 Історія</button>' + '<div style="flex-basis:100%;height:0"></div>'
+    + [['all','Усі'],['uav','Шахеди'],['jet','Реактивні'],['missile','Ракети'],['kab','КАБ']].map(([k,l]) => `<button data-mt="${k}" class="${(cfg.mapType||'all') === k ? 'on' : ''}">${l}</button>`).join('') + (replay ? `<button class="on" id="rpStop">⏹ ${new Date(replay.t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})}</button>` : '<button id="rpGo">▶ Повтор</button>');
   $('tkHist').onclick = () => show('histView');
+  B.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => { cfg.mapType = b.dataset.mt; save(); trkBar(); drawMap(); });
   if ($('rpGo')) $('rpGo').onclick = startReplay; if ($('rpStop')) $('rpStop').onclick = () => { replay = null; drawMap(); };
   B.querySelectorAll('[data-tk]').forEach(b => b.onclick = () => { cfg.tracks = b.dataset.tk; save(); trkBar(); drawMap(); });
 }
@@ -1014,7 +1016,7 @@ function drawMap(){
   L.circleMarker([cfg.lat,cfg.lon], {radius:6, color:'#fff', fillColor:'#1e88e5', fillOpacity:1}).addTo(meLayer);
   L.circle([cfg.lat,cfg.lon], {radius:cfg.radius*1000, color:'#d62828', fill:false, dashArray:'6'}).addTo(meLayer);
   L.circle([cfg.lat,cfg.lon], {radius:cfg.approachKm*1000, color:'#ff9f1c', fill:false, dashArray:'2 6', weight:1}).addTo(meLayer);
-  drawTracks();
+  drawTracks(); tgDraw(); tgMk = [];
   for (const k of tgTargets()) {
     const op = Math.max(.35, 1 - k.age / cfg.tgMapMin);
     L.circle([k.lat,k.lon], {radius:8000, color:'#c77dff', weight:1.5, dashArray:'4 4', fillOpacity:.12*op, opacity:op}).addTo(mapLayer);
@@ -1023,6 +1025,7 @@ function drawMap(){
   }
   for (const t of st.all) {
     if (!cfg.mapAll && t.d > cfg.radius * cfg.mapRange) continue;
+    if (!tgShown(t)) continue;
     const col = tcol(t);
     if (t.heading != null) L.polyline([[t.lat,t.lon], dest(t.lat,t.lon,t.heading,cfg.courseKm)], {color:col, weight:2, dashArray:'6 6'}).addTo(mapLayer);
     if (cfg.cone && t.speed && t.heading != null) L.polygon([[t.lat,t.lon], dest(t.lat,t.lon,t.heading-15,Math.min(t.speed/6,cfg.radius)), dest(t.lat,t.lon,t.heading,Math.min(t.speed/6,cfg.radius)), dest(t.lat,t.lon,t.heading+15,Math.min(t.speed/6,cfg.radius))], {color:col, weight:1, fillOpacity:.15, dashArray:'3 4'}).addTo(mapLayer)
@@ -1031,9 +1034,11 @@ function drawMap(){
     const sz = t.d <= cfg.radius ? 30 : 24, sh = SHAPES[shapeOf(t)];
     const svg = sh ? `<svg width="${sz}" height="${sz}" viewBox="-1.3 -1.3 2.6 2.6" style="transform:rotate(${t.heading ?? 0}deg)"><polygon points="${sh.map(p => p.join(',')).join(' ')}" fill="${col}" stroke="#fff" stroke-width="${t.d <= cfg.radius ? .14 : .08}"/></svg>`
       : `<svg width="${sz}" height="${sz}" viewBox="-1.3 -1.3 2.6 2.6"><circle r=".7" fill="${col}" stroke="#fff" stroke-width=".1"/></svg>`;
-    L.marker([t.lat,t.lon], {icon:L.divIcon({html:svg, className:'', iconSize:[sz,sz], iconAnchor:[sz/2,sz/2]})})
-      .addTo(mapLayer).bindTooltip(`${t.title || ''} ${t.d.toFixed(0)} км · ${fmtEta(t)}`, {permanent:true, direction:'right', className:'tlbl'})
+    const rk = cfg.tgRisk ? tgRisk(t) : null;
+    const mk = L.marker([t.lat,t.lon], {icon:L.divIcon({html:svg, className:'', iconSize:[sz,sz], iconAnchor:[sz/2,sz/2]})})
+      .addTo(mapLayer).bindTooltip(`${t.title || ''} ${t.d.toFixed(0)} км · ${fmtEta(t)}${rk != null && rk >= 30 ? ` · <b style="color:${rk >= 70 ? '#ff6b6b' : '#ffb347'}">ризик ${rk}%</b>` : ''}${tgFollow === t.id ? ' 📌' : ''}`, {permanent:true, direction:'right', className:'tlbl'})
       .on('click', () => showTip(t));
+    tgMk.push({m: mk, t});
   }
 }
 
@@ -1982,6 +1987,8 @@ function renderHistory(){
     const ids = Object.keys(HIST).filter(id => HIST[id].p.length > 1).sort((a, b) => HIST[b].p[HIST[b].p.length - 1][0] - HIST[a].p[HIST[a].p.length - 1][0]);
     const hm = ms => new Date(ms).toLocaleTimeString('uk-UA', {hour: '2-digit', minute: '2-digit'});
     V.innerHTML = `<div style="padding:10px"><h2 style="margin:4px 0 8px">🕘 Історія цілей</h2>${tabs}
+      <button class="btn" id="hHeat" style="margin-bottom:8px">🔥 Теплова карта</button>
+      ${(() => { const c = Object.entries(tgCorridors()).sort((a, b) => b[1] - a[1]).slice(0, 3); return c.length ? `<div class="card"><b>🔁 Типові маршрути до вас</b><div class="note">${c.map(([k, v]) => `з ${k}: ${v}`).join(' · ')}</div></div>` : ''; })()}
       ${ids.length ? '' : '<div class="note">Ще нічого не записано.</div>'}
       ${ids.slice(0, 200).map(id => { const h = HIST[id], p = h.p, a = p[0], z = p[p.length - 1];
         let km = 0, near = 1e9; for (let i = 0; i < p.length; i++) { if (i) km += dist(p[i-1][1], p[i-1][2], p[i][1], p[i][2]); if (cfg.lat != null) near = Math.min(near, dist(cfg.lat, cfg.lon, p[i][1], p[i][2])); }
@@ -1991,6 +1998,7 @@ function renderHistory(){
           <b>${String(h.n).replace(/[<>&]/g, '')}</b> · ${fmt(a[0])} — ${hm(z[0])}
           <div class="note">пролетіла ~${Math.round(km)} км · найближче до вас ${near < 1e9 ? Math.round(near) + ' км' : '—'}${from ? ' · зайшла з ' + from : ''} · точок: ${p.length}</div></div>`; }).join('')}</div>`;
     V.querySelectorAll('[data-hm]').forEach(b => b.onclick = () => { histMode = b.dataset.hm; renderHistory(); });
+    $('hHeat').onclick = histHeat;
     V.querySelectorAll('[data-tg]').forEach(el => el.onclick = () => { const p = HIST[el.dataset.tg].p; histShow({a: p[0][0] + 15 * 60e3, b: p[p.length - 1][0], ids: [el.dataset.tg]}); });
     return;
   }
@@ -2040,6 +2048,111 @@ function histShow(e){
   if (all.length) histMap.fitBounds(L.latLngBounds(all).pad(.1)); else histMap.setView([cfg.lat ?? 49, cfg.lon ?? 31.5], 8);
   $('hPlay').onclick = () => { clearTimeout(histPlay); let t = from; const step = (to - from) / 240;
     const go = () => { t += step; draw(t); if (t < to) histPlay = setTimeout(go, 70); }; go(); };
+}
+
+// ---------- targets+: smooth motion, forecast, groups, card, vanished, type filter, risk, heat map, corridors, follow ----------
+function tgRisk(t){   // chance the target crosses my zone, from its course and distance (rough, local)
+  if (t.heading == null || cfg.lat == null) return null;
+  if (t.d <= cfg.radius) return 100;
+  const off = Math.abs(((brg(t.lat, t.lon, cfg.lat, cfg.lon) - t.heading + 540) % 360) - 180);
+  if (off >= 90) return 3;
+  const ct = t.d * Math.sin(off * D2R), spread = t.d * Math.tan(20 * D2R) + 2;
+  return Math.max(3, Math.min(97, Math.round(100 * (1 - Math.max(0, ct - cfg.radius) / spread))));
+}
+function tgTurnRate(id){   // degrees per minute from the recorded route
+  const p = (TRACKS[id] || {}).pts || []; if (p.length < 3) return 0;
+  const a = p[p.length - 3], b = p[p.length - 2], c = p[p.length - 1], dt = (c[0] - a[0]) / 60e3; if (dt <= 0 || dt > 30) return 0;
+  const r = (((brg(b[1], b[2], c[1], c[2]) - brg(a[1], a[2], b[1], b[2])) + 540) % 360 - 180) / dt;
+  return Math.max(-6, Math.min(6, r));
+}
+function tgForecast(t){   // points at 5, 10, 15 min, bending with the current turn
+  if (t.heading == null || !t.speed) return null;
+  const rate = tgTurnRate(t.id); let la = t.lat, lo = t.lon, h = t.heading; const pts = [[la, lo]], marks = [];
+  for (let m = 1; m <= 15; m++) { h += rate; [la, lo] = dest(la, lo, h, t.speed / 60); pts.push([la, lo]); if (m % 5 === 0) marks.push([la, lo, m]); }
+  return {pts, marks};
+}
+function tgGroups(list){   // same type within 15 km = one group
+  const g = [], used = new Set();
+  for (const t of list) { if (used.has(t.id)) continue; const m = list.filter(u => !used.has(u.id) && u.type === t.type && dist(t.lat, t.lon, u.lat, u.lon) <= 15);
+    m.forEach(u => used.add(u.id)); g.push(m); }
+  return g;
+}
+const TG_FILTER = {all: () => true, uav: t => t.type === 'uav' && !isJet(t), jet: t => isJet(t), missile: t => /missile|cruise|ballistic/.test(t.type), kab: t => t.type === 'kab'};
+function tgShown(t){ return (TG_FILTER[cfg.mapType] || TG_FILTER.all)(t); }
+// vanished targets
+let GONE = []; try { GONE = JSON.parse(localStorage.getItem('gone') || '[]'); } catch(e) {}
+let goneLast = null;
+function tgGoneCheck(list){
+  const now = Date.now(), ids = new Set(list.map(t => t.id));
+  if (goneLast) for (const t of goneLast) if (!ids.has(t.id) && (cfg.lat == null || t.d <= cfg.histKm)) {
+    GONE.push({lat: t.lat, lon: t.lon, n: tname(t), ts: now});
+    if (tgFollow === t.id) { say(`${tname(t)}, за якою ви стежили, зникла з радара.`); tgFollow = null; }
+  }
+  goneLast = list.map(t => ({id: t.id, lat: t.lat, lon: t.lon, d: t.d, type: t.type, title: t.title, subtype: t.subtype}));
+  GONE = GONE.filter(g => now - g.ts < 3 * 3600e3).slice(-100); try { localStorage.setItem('gone', JSON.stringify(GONE)); } catch(e) {}
+}
+// follow one target: voice every 10 km, vibrate
+let tgFollow = null, tgFollowKm = null;
+function tgFollowCheck(list){
+  if (!tgFollow) return; const t = list.find(x => x.id === tgFollow); if (!t) return;
+  const step = Math.floor(t.d / 10);
+  if (tgFollowKm != null && step !== tgFollowKm) { say(`${tname(t)}: ${Math.round(t.d)} кілометрів, ${dirName(brg(cfg.lat, cfg.lon, t.lat, t.lon))}, ${t.closing > 5 ? 'наближається' : 'віддаляється'}.`); vib([300, 150, 300]); }
+  tgFollowKm = step;
+}
+function tgCardExtra(t){
+  const tr = TRACKS[t.id], hm = ms => new Date(ms).toLocaleTimeString('uk-UA', {hour: '2-digit', minute: '2-digit'});
+  let s = '<div style="margin-top:6px;border-top:1px solid #2a5;padding-top:6px">';
+  if (tr && tr.pts.length) { const p = tr.pts; let km = 0; for (let i = 1; i < p.length; i++) km += dist(p[i-1][1], p[i-1][2], p[i][1], p[i][2]);
+    s += `🕓 У повітрі (бачимо) з ${hm(p[0][0])} · ${fmtDur(Date.now() - p[0][0])} · пролетіла ~${Math.round(km)} км<br>`;
+    if (cfg.lat != null) s += `↘ Зайшла з напрямку <b>${dirName(brg(cfg.lat, cfg.lon, p[0][1], p[0][2]))}</b><br>`; }
+  if (t.heading != null) s += `🧭 Курс ${Math.round(t.heading)}° · поворот ${Math.round(tgTurnRate(t.id))}°/хв<br>`;
+  const r = tgRisk(t); if (r != null) s += `🎯 Ризик пройти через вашу зону: <b>${r}%</b><br>`;
+  const c = tgCorridors(); const dn = tr && tr.pts.length && cfg.lat != null ? dirName(brg(cfg.lat, cfg.lon, tr.pts[0][1], tr.pts[0][2])) : null;
+  if (dn && c[dn] >= 3) s += `🔁 З ${dn} цілі заходили ${c[dn]} разів за ${cfg.histDays} днів — типовий маршрут<br>`;
+  s += `<button class="btn" id="tgFol" style="margin-top:6px">${tgFollow === t.id ? '📌 Не стежити' : '📌 Стежити за ціллю'}</button></div>`;
+  return s;
+}
+function tgCorridors(){   // how many recorded targets entered from each direction
+  const c = {}; if (cfg.lat == null) return c;
+  for (const id in HIST) { const p = HIST[id].p; if (p.length < 2) continue; const k = dirName(brg(cfg.lat, cfg.lon, p[0][1], p[0][2])); c[k] = (c[k] || 0) + 1; }
+  return c;
+}
+const showTipBase = showTip;
+showTip = function(t){ showTipBase(t); if (!cfg.tgCard) return; const el = $('tip'); el.innerHTML += tgCardExtra(t); el.onclick = null;
+  el.querySelector('.x').onclick = hideTip;
+  $('tgFol').onclick = ev => { ev.stopPropagation(); tgFollow = tgFollow === t.id ? null : t.id; tgFollowKm = null; if (tgFollow) say(`Стежу за ціллю: ${tname(t)}.`); showTip(t); }; };
+function tgDraw(){   // extra layers on the live map
+  if (!map || cfg.lat == null) return;
+  if (cfg.tgGone) for (const g of GONE) L.marker([g.lat, g.lon], {icon: L.divIcon({className: '', html: '<div style="color:#ff6b6b;font:700 16px sans-serif;text-shadow:0 0 3px #000">✖</div>', iconSize: [16, 16], iconAnchor: [8, 8]})})
+    .addTo(mapLayer).bindTooltip(`${g.n} зникла ${new Date(g.ts).toLocaleTimeString('uk-UA', {hour: '2-digit', minute: '2-digit'})}`);
+  const list = st.all.filter(t => (cfg.mapAll || t.d <= cfg.radius * cfg.mapRange) && tgShown(t));
+  if (cfg.tgForecast) for (const t of list) { const f = tgForecast(t); if (!f) continue; const col = tcol(t) === '#000000' ? '#ddd' : tcol(t);
+    L.polyline(f.pts, {color: col, weight: 1.5, dashArray: '2 5', opacity: .9, interactive: false}).addTo(mapLayer);
+    f.marks.forEach(m => L.marker([m[0], m[1]], {icon: L.divIcon({className: '', html: `<div style="font:700 10px sans-serif;color:${col};text-shadow:0 0 3px #000">${m[2]}′</div>`, iconSize: [18, 12], iconAnchor: [9, 6]}), interactive: false}).addTo(mapLayer)); }
+  if (cfg.tgGroups) for (const g of tgGroups(list)) if (g.length >= 2) {
+    const la = g.reduce((s, t) => s + t.lat, 0) / g.length, lo = g.reduce((s, t) => s + t.lon, 0) / g.length;
+    L.circle([la, lo], {radius: 15000, color: '#ffb347', weight: 1, dashArray: '3 4', fillOpacity: .06, interactive: false}).addTo(mapLayer);
+    L.marker([la, lo], {icon: L.divIcon({className: '', html: `<div style="background:#ffb347;color:#000;border-radius:10px;padding:1px 6px;font:700 12px sans-serif;white-space:nowrap">×${g.length} ${tname(g[0])}</div>`, iconSize: [80, 18], iconAnchor: [-14, 26]})}).addTo(mapLayer); }
+}
+// smooth motion: move markers between updates along the course
+let tgMk = [];
+setInterval(() => { if (!cfg.tgSmooth || !map || !$('mapView').classList.contains('on') || !st.updated || replay) return;
+  const dt = Math.min(180, (Date.now() - st.updated) / 1000);
+  for (const {m, t} of tgMk) if (t.heading != null && t.speed) m.setLatLng(dest(t.lat, t.lon, t.heading, t.speed * dt / 3600)); }, 1000);
+// heat map in History
+function histHeat(){
+  const V = $('histView'); V.innerHTML = `<div style="position:absolute;inset:0;display:flex;flex-direction:column">
+    <div style="display:flex;gap:6px;padding:6px;align-items:center;background:#061a0d"><button class="btn alt" id="hBack">← Назад</button><b style="margin-left:auto">🔥 Де літали за ${cfg.histDays} днів</b></div><div id="hMap" style="flex:1"></div></div>`;
+  $('hBack').onclick = renderHistory;
+  if (histMap) { histMap.remove(); histMap = null; }
+  histMap = L.map('hMap', {zoomControl: false, attributionControl: false}).setView([cfg.lat ?? 49, cfg.lon ?? 31.5], 7);
+  if (!cfg.privacy) L.tileLayer(MAP_TILES[cfg.mapStyle] || MAP_TILES.dark, {maxZoom: 18}).addTo(histMap); else $('hMap').style.background = '#0d1a12';
+  const grid = {}, S = .1;
+  for (const id in HIST) { const seen = new Set(); for (const q of HIST[id].p) { const k = Math.floor(q[1] / S) + ':' + Math.floor(q[2] / S); if (!seen.has(k)) { seen.add(k); grid[k] = (grid[k] || 0) + 1; } } }
+  const mx = Math.max(1, ...Object.values(grid));
+  for (const k in grid) { const [a, b] = k.split(':').map(Number), v = grid[k] / mx;
+    L.rectangle([[a * S, b * S], [(a + 1) * S, (b + 1) * S]], {stroke: false, fillColor: v > .66 ? '#ff1f1f' : v > .33 ? '#ff9f1c' : '#ffd60a', fillOpacity: .25 + .5 * v}).addTo(histMap).bindTooltip(`${grid[k]} цілей`); }
+  if (cfg.lat != null) L.circleMarker([cfg.lat, cfg.lon], {radius: 6, color: '#fff', fillColor: '#1e88e5', fillOpacity: 1}).addTo(histMap);
 }
 
 function settingsUI(){
@@ -2162,6 +2275,13 @@ function settingsUI(){
   <h2>Ще</h2>
   <h3>🆕 Нове</h3>
   ${chk('simpleMode','👵 Простий режим для батьків: лише «Тихо / Небезпека» і одна кнопка (вийти — утримати низ екрана 3 с)')}
+  <h3>🎯 Цілі на карті</h3>
+  ${chk('tgSmooth','Плавний рух між оновленнями')}
+  ${chk('tgForecast','Прогноз курсу на 5/10/15 хв (з поворотами)')}
+  ${chk('tgGroups','Обʼєднувати близькі цілі в групи ×N')}
+  ${chk('tgCard','Розширена картка цілі (час, звідки, ризик, стежити)')}
+  ${chk('tgGone','Позначати, де ціль зникла (✖, 3 год)')}
+  ${chk('tgRisk','Показувати ризик пройти через вашу зону')}
   <h3>🕘 Історія</h3>
   ${chk('histOn','Записувати маршрути цілей для вкладки «Історія»')}
   ${num('histKm','… цілі ближче, км',50,1000,50)}
