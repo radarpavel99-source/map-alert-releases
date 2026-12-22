@@ -796,7 +796,7 @@ function details(t){
   return rows.join('\n');
 }
 function showTip(t){ st.sel = t.id; const el = $('tip'); el.innerHTML = '<span class="x">✕</span>' + details(t); el.style.display = 'block'; el.onclick = hideTip; }
-function hideTip(){ st.sel = null; $('tip').style.display = 'none'; }
+function hideTip(){ st.sel = null; const zl = $('zoneLive'); if (zl) zl.style.visibility = ''; $('tip').style.display = 'none'; }
 
 // ---------- map ----------
 let map = null, mapLayer = null, meLayer = null;
@@ -1000,8 +1000,8 @@ function drawTracks(){
 function trkBar(){
   const B = $('trkBar'); if (!B) return;
   B.innerHTML = [['live','🟢 Онлайн рух'],['off','Без хвостів']].map(([k,l]) => `<button data-tk="${k}" class="${cfg.tracks === k ? 'on' : ''}">${l}</button>`).join('')
-    + '<button id="tkHist">🕘 Історія</button>' + '<div style="flex-basis:100%;height:0"></div>'
-    + [['all','Усі'],['uav','Шахеди'],['jet','Реактивні'],['missile','Ракети'],['kab','КАБ']].map(([k,l]) => `<button data-mt="${k}" class="${(cfg.mapType||'all') === k ? 'on' : ''}">${l}</button>`).join('') + (replay ? `<button class="on" id="rpStop">⏹ ${new Date(replay.t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})}</button>` : '<button id="rpGo">▶ Повтор</button>');
+    + '<button id="tkHist">🕘 Історія</button>' + (replay ? `<button class="on" id="rpStop">⏹ ${new Date(replay.t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})}</button>` : '<button id="rpGo">▶ Повтор</button>') + '<div style="flex-basis:100%;height:0"></div>'
+    + [['all','Усі'],['uav','Шахеди'],['jet','Реактивні'],['missile','Ракети'],['kab','КАБ']].map(([k,l]) => `<button data-mt="${k}" class="${(cfg.mapType||'all') === k ? 'on' : ''}">${l}</button>`).join('');
   $('tkHist').onclick = () => show('histView');
   B.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => { cfg.mapType = b.dataset.mt; save(); trkBar(); drawMap(); });
   if ($('rpGo')) $('rpGo').onclick = startReplay; if ($('rpStop')) $('rpStop').onclick = () => { replay = null; drawMap(); };
@@ -2011,6 +2011,13 @@ function renderHistory(){
   V.querySelectorAll('[data-hm]').forEach(b => b.onclick = () => { histMode = b.dataset.hm; renderHistory(); });
   V.querySelectorAll('[data-ep]').forEach(el => el.onclick = () => histShow(eps[+el.dataset.ep]));
 }
+function histBase(){   // base map for the History maps (own drawn one in privacy mode)
+  if (!cfg.privacy) L.tileLayer(MAP_TILES[cfg.mapStyle] || MAP_TILES.dark, {maxZoom: 18}).addTo(histMap);
+  else { $('hMap').style.background = '#0d1a12'; if (BASE && cfg.offlineMap) { const BaseLayer = L.GridLayer.extend({createTile(co){ const t = document.createElement('canvas'); t.width = t.height = 256; const g = t.getContext('2d');
+    const n = 2 ** co.z, sc = Math.min(2, Math.max(.6, (co.z - 6) / 3));
+    const P = ([lon, lat]) => [((lon + 180) / 360 * n - co.x) * 256, ((1 - Math.asinh(Math.tan(lat * D2R)) / Math.PI) / 2 * n - co.y) * 256];
+    drawBase(g, P, sc); return t; }}); new BaseLayer({maxZoom: 18}).addTo(histMap); } }
+}
 function histShow(e){
   const V = $('histView'); clearTimeout(histPlay);
   V.innerHTML = `<div style="position:absolute;inset:0;display:flex;flex-direction:column">
@@ -2020,11 +2027,7 @@ function histShow(e){
   $('hBack').onclick = renderHistory;
   if (histMap) { histMap.remove(); histMap = null; }
   histMap = L.map('hMap', {zoomControl: false, attributionControl: false});
-  if (!cfg.privacy) L.tileLayer(MAP_TILES[cfg.mapStyle] || MAP_TILES.dark, {maxZoom: 18}).addTo(histMap);
-  else { $('hMap').style.background = '#0d1a12'; if (BASE && cfg.offlineMap) { const BaseLayer = L.GridLayer.extend({createTile(co){ const t = document.createElement('canvas'); t.width = t.height = 256; const g = t.getContext('2d');
-    const n = 2 ** co.z, sc = Math.min(2, Math.max(.6, (co.z - 6) / 3));
-    const P = ([lon, lat]) => [((lon + 180) / 360 * n - co.x) * 256, ((1 - Math.asinh(Math.tan(lat * D2R)) / Math.PI) / 2 * n - co.y) * 256];
-    drawBase(g, P, sc); return t; }}); new BaseLayer({maxZoom: 18}).addTo(histMap); } }
+  histBase();
   histLayer = L.layerGroup().addTo(histMap);
   const hm = ms => new Date(ms).toLocaleTimeString('uk-UA', {hour: '2-digit', minute: '2-digit'});
   const from = e.a - 15 * 60e3, to = e.b, all = [];
@@ -2078,7 +2081,7 @@ function tgGroups(list){   // same type within 15 km = one group
   return g;
 }
 const TG_FILTER = {all: () => true, uav: t => t.type === 'uav' && !isJet(t), jet: t => isJet(t), missile: t => /missile|cruise|ballistic/.test(t.type), kab: t => t.type === 'kab'};
-function tgShown(t){ return (TG_FILTER[cfg.mapType] || TG_FILTER.all)(t); }
+function tgShown(t){ return t.d <= cfg.radius || (TG_FILTER[cfg.mapType] || TG_FILTER.all)(t); }
 // vanished targets
 let GONE = []; try { GONE = JSON.parse(localStorage.getItem('gone') || '[]'); } catch(e) {}
 let goneLast = null;
@@ -2118,7 +2121,7 @@ function tgCorridors(){   // how many recorded targets entered from each directi
   return c;
 }
 const showTipBase = showTip;
-showTip = function(t){ showTipBase(t); if (!cfg.tgCard) return; const el = $('tip'); el.innerHTML += tgCardExtra(t); el.onclick = null;
+showTip = function(t){ showTipBase(t); const zl = $('zoneLive'); if (zl) zl.style.visibility = 'hidden'; if (!cfg.tgCard) return; const el = $('tip'); el.innerHTML += tgCardExtra(t); el.onclick = null;
   el.querySelector('.x').onclick = hideTip;
   $('tgFol').onclick = ev => { ev.stopPropagation(); tgFollow = tgFollow === t.id ? null : t.id; tgFollowKm = null; if (tgFollow) say(`Стежу за ціллю: ${tname(t)}.`); showTip(t); }; };
 function tgDraw(){   // extra layers on the live map
@@ -2132,7 +2135,7 @@ function tgDraw(){   // extra layers on the live map
   if (cfg.tgGroups) for (const g of tgGroups(list)) if (g.length >= 2) {
     const la = g.reduce((s, t) => s + t.lat, 0) / g.length, lo = g.reduce((s, t) => s + t.lon, 0) / g.length;
     L.circle([la, lo], {radius: 15000, color: '#ffb347', weight: 1, dashArray: '3 4', fillOpacity: .06, interactive: false}).addTo(mapLayer);
-    L.marker([la, lo], {icon: L.divIcon({className: '', html: `<div style="background:#ffb347;color:#000;border-radius:10px;padding:1px 6px;font:700 12px sans-serif;white-space:nowrap">×${g.length} ${tname(g[0])}</div>`, iconSize: [80, 18], iconAnchor: [-14, 26]})}).addTo(mapLayer); }
+    L.marker(dest(la, lo, 0, 15), {zIndexOffset: 1000, icon: L.divIcon({className: '', html: `<div style="display:inline-block;transform:translate(-50%,-50%);background:#ffb347;color:#000;border-radius:10px;padding:1px 6px;font:700 12px sans-serif;white-space:nowrap">×${g.length} ${tname(g[0])}</div>`, iconSize: [0, 0], iconAnchor: [0, 0]})}).addTo(mapLayer); }
 }
 // smooth motion: move markers between updates along the course
 let tgMk = [];
@@ -2146,7 +2149,7 @@ function histHeat(){
   $('hBack').onclick = renderHistory;
   if (histMap) { histMap.remove(); histMap = null; }
   histMap = L.map('hMap', {zoomControl: false, attributionControl: false}).setView([cfg.lat ?? 49, cfg.lon ?? 31.5], 7);
-  if (!cfg.privacy) L.tileLayer(MAP_TILES[cfg.mapStyle] || MAP_TILES.dark, {maxZoom: 18}).addTo(histMap); else $('hMap').style.background = '#0d1a12';
+  histBase();
   const grid = {}, S = .1;
   for (const id in HIST) { const seen = new Set(); for (const q of HIST[id].p) { const k = Math.floor(q[1] / S) + ':' + Math.floor(q[2] / S); if (!seen.has(k)) { seen.add(k); grid[k] = (grid[k] || 0) + 1; } } }
   const mx = Math.max(1, ...Object.values(grid));
