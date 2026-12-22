@@ -67,8 +67,8 @@ body:not(.monitor) #radarView #cdn small{display:inline;font-size:13px;margin-le
 .leaflet-tooltip.tlbl{background:transparent;border:0;box-shadow:none;color:#fff;font-weight:700;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000;padding:0}.leaflet-tooltip.tlbl:before{display:none}
 .roleB{display:block;width:100%;max-width:430px;margin:10px auto;padding:14px 16px;border-radius:14px;border:2px solid #1f7a3a;background:#0b2414;color:#eafff0;text-align:left;font:inherit}
 .roleB b{display:block;font-size:20px;margin-bottom:5px}.roleB span{font-size:14px;line-height:1.4;opacity:.9}.roleB.on{border-color:#8dffb0;background:#12391f}
-body.mil nav [data-v=friendsView]{display:none}
 body.cover::after{content:'Map Alert';position:fixed;inset:0;z-index:9999;background:#04140a;color:#7CFC9A;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700}
+.whose{flex-basis:100%;display:flex;gap:6px;overflow-x:auto;grid-column:1/-1}.whose button{flex:0 0 auto!important;padding:8px 14px!important;border-radius:18px!important;background:#16324f!important;color:#fff!important}.whose button.on{background:#1e88e5!important;font-weight:700}
 #start{position:fixed;inset:0;background:#04140aee;z-index:4000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px}
 .note{font-size:12px;color:#8a9;padding:10px 12px}
 body.light{--bg:#eef3ef;background:#eef3ef;color:#111}body.light .card{background:#fff!important;color:#111}body.light nav{background:#dfe8e2}body.light nav button{color:#234}
@@ -172,26 +172,31 @@ const st = {zl:{}, zs:{}, zone:0, all:[], near:[], updated:null, error:null, his
 const cfgJson = () => JSON.stringify(cfg, (k, v) => (k === 'threats' || k === 'area') ? undefined : v);   // live friend data is not saved
 // ---------- civilian / military mode and screenshots ----------
 const mil = () => cfg.role === 'b';
-const myName = () => mil() && cfg.name && !st.focus ? '🔒 Позиція прихована' : cfg.name || '';
-const MIL = {shot:true, privacy:true, sosCoords:false, friendsRadar:false, friendAlert:false, lockStatus:false, widgetRadar:false, trip:false, kidMode:false};
+const myName = () => mil() && !NATIVE && cfg.name && !st.focus ? '🔒 Позиція прихована' : cfg.name || '';
+if (cfg.civ) { Object.assign(cfg, cfg.civ); delete cfg.civ; }   // 1.0.1095 switched functions off in the military mode
+const passOk = p => [...'mapalert:' + p.trim()].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261) === 3637025122;
 const ROLES = [['a','👤 Цивільний','Друзі й рідні, «Всі в укритті?», SOS, дитячий режим, назва вашого місця на екрані.'],
-  ['b','🪖 Військовий','Найбільша приватність: назву місця приховано на екрані й у сповіщеннях, пошук міста лише без інтернету, без друзів, кнопка «Стерти все».']];
+  ['b','🪖 Військовий','Усі функції, друзі теж. Місце не потрапляє на знімки екрана й у сповіщення, спершу пошук без інтернету, кнопка «Стерти все». Вхід за паролем.']];
 function setRole(r){
-  if (r === 'b' && !mil()) { cfg.civ = {}; for (const k in MIL) cfg.civ[k] = cfg[k]; Object.assign(cfg, MIL); st.focus = null; }
-  if (r === 'a' && mil()) { Object.assign(cfg, cfg.civ || {}); delete cfg.civ; }
   cfg.role = r; save(); roleUI(); quickToggles();
-  if (mil() && $('friendsView').classList.contains('on')) show('radarView');
 }
 function roleUI(){ document.body.classList.toggle('mil', mil()); if (cfg.name) $('place').textContent = `${myName()} · ${cfg.radius} км`; }
 function askRole(done){
   $('start').style.display = ''; $('startBtn').style.display = 'none';
   $('roleBox').innerHTML = '<div style="font-size:20px;font-weight:700;margin:6px 0">Хто ви?</div>' + ROLES.map(([k,t,d]) =>
     `<button class="roleB${cfg.role === k ? ' on' : ''}" data-role="${k}"><b>${t}</b><span>${d}</span></button>`).join('') + '<div class="note">Відповідь зберігається лише на цьому пристрої. Змінити: Налаштування → Місце.</div>';
-  $('roleBox').querySelectorAll('[data-role]').forEach(b => b.onclick = () => { setRole(b.dataset.role); $('roleBox').innerHTML = ''; $('startBtn').style.display = ''; done(); if (done.length === 0) $('start').style.display = 'none'; });
+  $('roleBox').querySelectorAll('[data-role]').forEach(b => b.onclick = () => {
+    const go = () => { setRole(b.dataset.role); $('roleBox').innerHTML = ''; $('startBtn').style.display = ''; $('start').style.display = 'none'; done(); };
+    if (b.dataset.role === 'a' || mil()) return go();
+    if (!$('milPass')) { b.insertAdjacentHTML('afterend', '<div class="row" style="max-width:430px;margin:0 auto;border:0"><input id="milPass" type="password" inputmode="numeric" autocomplete="off" placeholder="Пароль" style="max-width:none;flex:1;font-size:20px"><button class="btn" id="milGo">Увійти</button></div><div class="note" id="milErr" style="color:#ff8a8a"></div>');
+      const t = () => { if (passOk($('milPass').value)) go(); else { $('milErr').textContent = 'Неправильний пароль'; $('milPass').value = ''; } };
+      $('milGo').onclick = t; $('milPass').onkeydown = e => { if (e.key === 'Enter') t(); }; }
+    $('milPass').focus(); });
 }
-async function findTown(w){   // military mode: only the built-in list, the name is not sent anywhere
-  if (!mil()) return fetch(SEARCH + encodeURIComponent(w)).then(r => r.json()).catch(() => []);
-  return searchPlaces(w).map(p => ({n:p.n, a:p.lat, g:p.lon, o:areaAt(p.lat, p.lon).oblast || ''}));
+async function findTown(w){   // military mode: the built-in list first, so the name is not sent anywhere
+  const loc = mil() ? searchPlaces(w) : [];
+  if (!loc.length) return fetch(SEARCH + encodeURIComponent(w)).then(r => r.json()).catch(() => []);
+  return loc.map(p => ({n:p.n, a:p.lat, g:p.lon, o:areaAt(p.lat, p.lon).oblast || ''}));
 }
 function wipeAll(){
   if (!confirm('Стерти місце, друзів, історію й усі налаштування на цьому пристрої? Повернути їх не можна.')) return;
@@ -199,7 +204,7 @@ function wipeAll(){
   save = () => {}; location.reload();
 }
 // iPhone and browsers cannot forbid screenshots; at least the app switcher does not show the place
-if (!NATIVE) { const cover = on => document.body.classList.toggle('cover', on && cfg.shot);
+if (!NATIVE) { const cover = on => document.body.classList.toggle('cover', on && (cfg.shot || mil()));
   document.addEventListener('visibilitychange', () => cover(document.hidden)); addEventListener('pagehide', () => cover(true)); addEventListener('pageshow', () => cover(false)); }
 function save(){ const j = cfgJson(); localStorage.setItem('cfg', j); if (NATIVE && NATIVE.setConfig) NATIVE.setConfig(j); }
 const $ = id => document.getElementById(id);
@@ -932,7 +937,7 @@ function quickToggles(){   // sound / voice / vibration on/off right on the rada
     (cfg.repeatBtn ? '<button id="rptBtn" style="background:#1e3a8a;color:#fff">🔁 Повторити</button>' : '') +
     (cfg.shelterCompass && cfg.shelters.length ? '<button id="cmpBtn" style="background:#14532d;color:#fff">🧭 До укриття</button>' : '') +
     (cfg.firstAidBtn ? '<button id="faBtn" style="background:#9a3412;color:#fff">🩹 Перша допомога</button>' : '') +
-    (cfg.famCheck && !mil() ? '<button id="famBtn" style="background:#7c2d12;color:#fff">👨‍👩‍👧 Всі в укритті?</button>' : '') +
+    (cfg.famCheck ? '<button id="famBtn" style="background:#7c2d12;color:#fff">👨‍👩‍👧 Всі в укритті?</button>' : '') +
     (cfg.quickSay ? '<button id="saySt" style="background:#1e3a8a;color:#fff">🗣 Що поруч?</button>' : '') +
     (NATIVE && NATIVE.openApp && cfg.extApps ? '<button class="xapp" data-app="eppo" style="background:#0b4a8b;color:#fff">🛡 єППО</button><button class="xapp" data-app="fluger" style="background:#0b4a8b;color:#fff">🧭 Флюгер</button>' : '') +
     '<button id="sosBtn" style="background:#8b0000;color:#fff">🆘 Повідомити</button>' + (cfg.sosNumbers ? '<button id="smsBtn" style="background:#8b0000;color:#fff">📩 SOS-SMS</button>' : '') + (st.saving ? '<span class="chip o">🔋 Економний режим: оновлення раз на хвилину</span>' : '') + placesChips();
@@ -947,8 +952,10 @@ function quickToggles(){   // sound / voice / vibration on/off right on the rada
   if ($('famBtn')) $('famBtn').onclick = familyCheck;
   if ($('faBtn')) $('faBtn').onclick = openGuide;
   Q.querySelectorAll('.xapp').forEach(b => b.onclick = () => NATIVE.openApp(b.dataset.app));
-  if (st.focus) { Q.insertAdjacentHTML('afterbegin', `<button id="focusOff" style="background:#1e5fa8;color:#fff;flex-basis:100%">👤 Радар: ${esc(st.focus.name)} — ✕ повернутись до себе</button>`);
-    $('focusOff').onclick = () => { st.focus = null; quickToggles(); renderAll(); drawRadar(); }; }
+  if ((cfg.friends || []).length) {   // whose radar is shown: one tap to switch
+    const me = !st.focus, on = f => st.focus && st.focus.name === f.name && st.focus.lat === f.lat && st.focus.lon === f.lon;
+    Q.insertAdjacentHTML('afterbegin', `<div class="whose"><button data-w="-1" class="${me ? 'on' : ''}">📍 Я</button>${cfg.friends.map((f,i) => `<button data-w="${i}" class="${on(f) ? 'on' : ''}">👤 ${esc(f.name)}</button>`).join('')}</div>`);
+    Q.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { if (+b.dataset.w >= 0) return friendRadar(+b.dataset.w); st.focus = null; quickToggles(); renderAll(); drawRadar(); }); }
   Q.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { cfg[b.dataset.q] = !cfg[b.dataset.q]; save(); quickToggles(); if (b.dataset.q === 'compass') { if (cfg.compass) startCompass(); drawRadar(); }
     if (!cfg.sound || !cfg.voice) try { speechSynthesis.cancel(); } catch(e) {} });
 }
@@ -2276,7 +2283,7 @@ function settingsUI(){
   <h2>Місце</h2>
   <div class="row"><span>${myName() || 'не вибране'}</span><button class="btn" id="gpsBtn">📍 GPS</button></div>
   <div class="row"><span>Режим: <b>${mil() ? '🪖 Військовий' : '👤 Цивільний'}</b></span><button class="btn alt" id="roleBtn">Змінити</button></div>
-  ${chk('shot', NATIVE ? '📵 Ховати місце й карту на знімках екрана' : '📵 Ховати екран, коли програму згорнуто')}
+  ${mil() ? '<div class="note">📵 Захист знімків екрана у військовому режимі завжди увімкнено.</div>' : chk('shot', NATIVE ? '📵 Ховати місце й карту на знімках екрана' : '📵 Ховати екран, коли програму згорнуто')}
   ${NATIVE ? '' : '<div class="note">Браузер та iPhone не дають програмі заборонити знімок екрана. Повний захист є на Android і ПК.</div>'}
   <div class="row"><input type="text" id="coo" placeholder="Координати: 47.8400, 35.1400" inputmode="text" style="max-width:none;flex:1"><button class="btn alt" id="cooBtn">Поставити</button></div>
   ${mil() ? '<div class="row"><span>🗑 Стерти місце, друзів, історію й налаштування</span><button class="btn" id="wipeBtn" style="background:#8b0000;color:#fff">Стерти все</button></div>' : ''}
