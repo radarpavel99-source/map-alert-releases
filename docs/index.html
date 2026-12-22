@@ -150,6 +150,7 @@ cfg.types = Object.assign({}, DEF.types, cfg.types || {});
 if (!cfg.zoneOnceSet) { cfg.zoneOnceSet = true; cfg.zoneRepeat = 0; }  // one-time: zone warning once per target
 if (!cfg.privacySet) { cfg.privacySet = true; cfg.privacy = true; }  // one-time: private by default
 if (!cfg.mapBgSet) { cfg.mapBgSet = true; if (cfg.bg === 'classic') { cfg.bg = 'dark'; cfg.names = true; } }  // one-time: map under the radar
+if (!cfg.mapV3) { cfg.mapV3 = true; cfg.tracks = 'live'; }   // one-time: map shows live movement, history lives in its own tab
 if (!cfg.mapV2) { cfg.mapV2 = true; cfg.mapAll = true; }   // one-time: every target on the map
 if (!cfg.ovV2) { cfg.ovV2 = true; cfg.overlay = true; cfg.ovRadar = true; cfg.ovAsked = false; }   // one-time: floating radar on for everyone
 if (!cfg.compassSet) { cfg.compassSet = true; cfg.compass = true; }  // one-time: turn compass mode on
@@ -440,6 +441,7 @@ function recordTracks(list){
   if (now - tracksSaved > 60e3) { tracksSaved = now; try { localStorage.setItem('tracks', JSON.stringify(TRACKS)); } catch(e) {} }
 }
 function tracksFrom(){   // start time for the chosen period
+  if (cfg.tracks === 'live') return Date.now() - 30*60e3;
   if (cfg.tracks === 'day') return Date.now() - 24*3600e3;
   if (cfg.tracks === 'alert') return cfg.alertStart || Date.now() - 6*3600e3;
   return Infinity;
@@ -977,6 +979,11 @@ function drawTracks(){
   for (const id in TRACKS) {
     const tr = TRACKS[id], pts = tr.pts.filter(p => p[0] >= from && (!replay || p[0] <= replay.t)); if (pts.length < 2) continue;
     const col = tr.jet ? TYPE_COLORS.jet : (TYPE_COLORS[tr.type] || '#fff'), line = col === '#000000' ? '#e8e8e8' : col;
+    if (cfg.tracks === 'live' && !replay) {   // live: a short fading tail behind each target
+      for (let i = 1; i < pts.length; i++) L.polyline([[pts[i-1][1],pts[i-1][2]],[pts[i][1],pts[i][2]]],
+        {color:line, weight:3, opacity:.1 + .85 * i / pts.length, interactive:false}).addTo(mapLayer);
+      continue;
+    }
     if (cfg.trackStyle === 'fade') {      // older parts fade out
       for (let i = 1; i < pts.length; i++) L.polyline([[pts[i-1][1],pts[i-1][2]],[pts[i][1],pts[i][2]]],
         {color:line, weight:3, opacity:.15 + .8 * i / pts.length, interactive:false}).addTo(mapLayer);
@@ -992,8 +999,9 @@ function drawTracks(){
 }
 function trkBar(){
   const B = $('trkBar'); if (!B) return;
-  B.innerHTML = [['off','Без маршрутів'],['alert','За тривогу'],['day','За добу']].map(([k,l]) => `<button data-tk="${k}" class="${cfg.tracks === k ? 'on' : ''}">${l}</button>`).join('')
-    + (replay ? `<button class="on" id="rpStop">⏹ ${new Date(replay.t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})}</button>` : '<button id="rpGo">▶ Повтор</button>');
+  B.innerHTML = [['live','🟢 Онлайн рух'],['off','Без хвостів']].map(([k,l]) => `<button data-tk="${k}" class="${cfg.tracks === k ? 'on' : ''}">${l}</button>`).join('')
+    + '<button id="tkHist">🕘 Історія</button>' + (replay ? `<button class="on" id="rpStop">⏹ ${new Date(replay.t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})}</button>` : '<button id="rpGo">▶ Повтор</button>');
+  $('tkHist').onclick = () => show('histView');
   if ($('rpGo')) $('rpGo').onclick = startReplay; if ($('rpStop')) $('rpStop').onclick = () => { replay = null; drawMap(); };
   B.querySelectorAll('[data-tk]').forEach(b => b.onclick = () => { cfg.tracks = b.dataset.tk; save(); trkBar(); drawMap(); });
 }
@@ -1964,17 +1972,35 @@ function histEpisodes(){
   eps.forEach(e => { e.ids = Object.keys(HIST).filter(id => HIST[id].p.some(q => q[0] >= e.a - 15 * 60e3 && q[0] <= e.b)); });
   return eps;
 }
-let histMap = null, histLayer = null, histPlay = null;
+let histMap = null, histLayer = null, histPlay = null, histMode = 'a';
 function renderHistory(){
   const V = $('histView'); clearTimeout(histPlay); histPlay = null;
   const fmt = ms => new Date(ms).toLocaleString('uk-UA', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
-  const eps = histEpisodes();
-  V.innerHTML = `<div style="padding:10px"><h2 style="margin:4px 0 8px">🕘 Історія тривог</h2>
+  const eps = histEpisodes(), byT = histMode === 't';
+  const tabs = `<div style="display:flex;gap:6px;margin-bottom:8px"><button class="btn ${byT ? 'alt' : ''}" data-hm="a">🚨 По тривогах</button><button class="btn ${byT ? '' : 'alt'}" data-hm="t">🎯 По цілях</button></div>`;
+  if (byT) {
+    const ids = Object.keys(HIST).filter(id => HIST[id].p.length > 1).sort((a, b) => HIST[b].p[HIST[b].p.length - 1][0] - HIST[a].p[HIST[a].p.length - 1][0]);
+    const hm = ms => new Date(ms).toLocaleTimeString('uk-UA', {hour: '2-digit', minute: '2-digit'});
+    V.innerHTML = `<div style="padding:10px"><h2 style="margin:4px 0 8px">🕘 Історія цілей</h2>${tabs}
+      ${ids.length ? '' : '<div class="note">Ще нічого не записано.</div>'}
+      ${ids.slice(0, 200).map(id => { const h = HIST[id], p = h.p, a = p[0], z = p[p.length - 1];
+        let km = 0, near = 1e9; for (let i = 0; i < p.length; i++) { if (i) km += dist(p[i-1][1], p[i-1][2], p[i][1], p[i][2]); if (cfg.lat != null) near = Math.min(near, dist(cfg.lat, cfg.lon, p[i][1], p[i][2])); }
+        const col = h.j ? TYPE_COLORS.jet : (TYPE_COLORS[h.y] || '#fff');
+        const from = cfg.lat != null ? dirName(brg(cfg.lat, cfg.lon, a[1], a[2])) : '';
+        return `<div class="card" data-tg="${id}" style="cursor:pointer;border-left:5px solid ${col === '#000000' ? '#ddd' : col}">
+          <b>${String(h.n).replace(/[<>&]/g, '')}</b> · ${fmt(a[0])} — ${hm(z[0])}
+          <div class="note">пролетіла ~${Math.round(km)} км · найближче до вас ${near < 1e9 ? Math.round(near) + ' км' : '—'}${from ? ' · зайшла з ' + from : ''} · точок: ${p.length}</div></div>`; }).join('')}</div>`;
+    V.querySelectorAll('[data-hm]').forEach(b => b.onclick = () => { histMode = b.dataset.hm; renderHistory(); });
+    V.querySelectorAll('[data-tg]').forEach(el => el.onclick = () => { const p = HIST[el.dataset.tg].p; histShow({a: p[0][0] + 15 * 60e3, b: p[p.length - 1][0], ids: [el.dataset.tg]}); });
+    return;
+  }
+  V.innerHTML = `<div style="padding:10px"><h2 style="margin:4px 0 8px">🕘 Історія тривог</h2>${tabs}
     ${cfg.histOn ? '' : '<div class="note" style="color:#ffb347">Запис вимкнено в налаштуваннях («Безпека» → «Історія»).</div>'}
     ${eps.map((e, i) => `<div class="card" data-ep="${i}" style="cursor:pointer;${e.now ? 'border-color:#d62828' : ''}">
       <b>${e.day ? '📅 Остання доба' : (e.now ? '🔴 Триває: ' : '🚨 ') + fmt(e.a)}</b>${e.day ? '' : ` — ${e.now ? 'зараз' : new Date(e.b).toLocaleTimeString('uk-UA', {hour: '2-digit', minute: '2-digit'})} · ${fmtDur(e.b - e.a)}`}
       <div class="note">Маршрутів: ${e.ids.length}${e.ids.length ? ' · натисніть, щоб подивитись на карті' : ''}</div></div>`).join('')}
     <div class="note">Маршрути записуються лише на цьому телефоні (цілі ближче ${cfg.histKm} км, ${cfg.histDays} днів). ${NATIVE ? 'Запис іде завжди, навіть коли екран програми закритий — поки увімкнене фонове сповіщення.' : 'На iPhone запис іде лише коли програма відкрита.'}</div></div>`;
+  V.querySelectorAll('[data-hm]').forEach(b => b.onclick = () => { histMode = b.dataset.hm; renderHistory(); });
   V.querySelectorAll('[data-ep]').forEach(el => el.onclick = () => histShow(eps[+el.dataset.ep]));
 }
 function histShow(e){
