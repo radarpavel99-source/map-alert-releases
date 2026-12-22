@@ -176,7 +176,18 @@ const st = {zl:{}, zs:{}, zone:0, all:[], near:[], updated:null, error:null, his
 const cfgJson = () => JSON.stringify(cfg, (k, v) => (k === 'threats' || k === 'area') ? undefined : v);   // live friend data is not saved
 // ---------- civilian / military mode and screenshots ----------
 const mil = () => cfg.role === 'b';
-const myName = () => mil() && !NATIVE && cfg.name && !st.focus ? '🔒 Позиція прихована' : cfg.name || '';
+// district and oblast only: the name of the town or village is shown nowhere except the settings
+const shortArea = s => s.replace(/ район/g, ' р-н').replace(/ область/g, ' обл.');
+let areaKey = '';
+function myName(){
+  if (st.focus) return '👤 ' + st.focus.name; if (cfg.lat == null) return '';
+  const k = cfg.lat + ',' + cfg.lon;
+  if (areaKey !== k) { const w = areaAt(cfg.lat, cfg.lon), r = w.raion && !/район$|^м\./i.test(w.raion) ? w.raion + ' район' : w.raion, m = /\(([^)]*(?:район|область|м\.)[^)]*)\)/.exec(cfg.name || '');
+    const a = r && w.oblast ? (r === w.oblast ? r : r + ', ' + w.oblast) : '';
+    if (a) areaKey = k;   // outlines not loaded yet: what is known now, exact on the next call
+    const v = a || (m ? m[1] : w.oblast || ''); if (cfg.area !== v) { cfg.area = v; if (a) save(); } }
+  return cfg.area ? shortArea(cfg.area) : 'Моя зона';
+}
 if (cfg.civ) { Object.assign(cfg, cfg.civ); delete cfg.civ; }   // 1.0.1095 switched functions off in the military mode
 const passOk = p => [...'mapalert:' + p.trim()].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261) === 3637025122;
 const ROLES = [['a','👤 Цивільний','Друзі й рідні, «Всі в укритті?», SOS, дитячий режим, назва вашого місця на екрані. Знімки екрана дозволено.'],
@@ -293,7 +304,7 @@ async function pollAlerts(){
       if (!on && cfg.alertOn && cfg.alertStart) alertLogAdd(cfg.alertStart, Date.now());
       if (!on && cfg.alertOn && cfg.allClear) {   // all clear
         const sh = cfg.shelterSince ? `\n🛡 Можна виходити з укриття (ви там ${fmtHMS(Date.now() - cfg.shelterSince)})` : '';
-        banner('✅ ВІДБІЙ ТРИВОГИ\n' + (mil() ? '' : me.raion || cfg.name || '') + sh, '#1f6b3a'); notify('Відбій тривоги', (mil() ? '' : me.raion || cfg.name || '') + sh); signal('clear');
+        banner('✅ ВІДБІЙ ТРИВОГИ\n' + (mil() ? '' : me.raion || myName()) + sh, '#1f6b3a'); notify('Відбій тривоги', (mil() ? '' : me.raion || myName()) + sh); signal('clear');
         say(cfg.shelterSince ? 'Відбій тривоги. Можна виходити з укриття.' : 'Відбій тривоги.'); }
       cfg.alertOn = on; save(); }
     oblastClearCheck(); } catch(e) {}
@@ -2377,7 +2388,7 @@ function settingsUI(){
   S.innerHTML = `
   <div class="row" style="flex-wrap:wrap;gap:6px;justify-content:flex-start"><button class="btn" id="diagBtn">✅ Перевірка системи</button><button class="btn alt" id="guideBtn">🩹 Довідник</button></div>
   <h2>Місце</h2>
-  <div class="row"><span>${myName() || 'не вибране'}</span><button class="btn" id="gpsBtn">📍 GPS</button></div>
+  <div class="row"><span>${esc(cfg.name || 'не вибране')}</span><button class="btn" id="gpsBtn">📍 GPS</button></div>
   <div class="row"><span>Режим: <b>${mil() ? '🪖 Військовий' : '👤 Цивільний'}</b></span><button class="btn alt" id="roleBtn">Змінити</button></div>
   ${mil() ? '<div class="note">📵 Знімки екрана заблоковано. Для знімка натисніть на радарі «📷 Знімок без карти».</div>' : chk('shot', NATIVE ? '📵 Ховати місце й карту на знімках екрана' : '📵 Ховати екран, коли програму згорнуто')}
   ${NATIVE ? '' : '<div class="note">Браузер та iPhone не дають програмі заборонити знімок екрана. Повний захист є на Android і ПК.</div>'}
