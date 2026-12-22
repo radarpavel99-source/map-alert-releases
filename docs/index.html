@@ -1942,8 +1942,21 @@ function histRecord(list){   // targets within histKm, one point a minute or on 
   for (let k = 0; k < 5; k++) { try { localStorage.setItem('hist', JSON.stringify(HIST)); break; }
     catch(e) { const ids = Object.keys(HIST).sort((a, b) => HIST[a].p[0][0] - HIST[b].p[0][0]); ids.slice(0, Math.ceil(ids.length / 4)).forEach(i => delete HIST[i]); } }
 }
+let histNativeEps = [];
+function histMerge(){   // routes the background service recorded while the screen was closed
+  histNativeEps = [];
+  if (!NATIVE || !NATIVE.histData) return;
+  let d; try { d = JSON.parse(NATIVE.histData()); } catch(e) { return; }
+  for (const id in d.t || {}) { const n = d.t[id], h = HIST[id];
+    if (!h) { HIST[id] = n; continue; }
+    const seen = new Set(h.p.map(q => q[0])); n.p.forEach(q => { if (!seen.has(q[0])) h.p.push(q); }); h.p.sort((a, b) => a[0] - b[0]); }
+  histNativeEps = (d.e || []).filter(x => x[1]).map(x => ({a: x[0], b: x[1]}));
+}
 function histEpisodes(){
+  histMerge();
   const log = JSON.parse(localStorage.getItem('alertLog') || '[]').map(x => ({a: x[0], b: x[1]}));
+  histNativeEps.forEach(n => { if (!log.some(e => e.a < n.b && n.a < e.b)) log.push(n); });
+  log.sort((x, y) => x.a - y.a);
   if (cfg.alertOn && cfg.alertStart) log.push({a: cfg.alertStart, b: Date.now(), now: true});
   const cut = Date.now() - cfg.histDays * 864e5;
   const eps = log.filter(e => e.b >= cut).reverse();
@@ -1961,7 +1974,7 @@ function renderHistory(){
     ${eps.map((e, i) => `<div class="card" data-ep="${i}" style="cursor:pointer;${e.now ? 'border-color:#d62828' : ''}">
       <b>${e.day ? '📅 Остання доба' : (e.now ? '🔴 Триває: ' : '🚨 ') + fmt(e.a)}</b>${e.day ? '' : ` — ${e.now ? 'зараз' : new Date(e.b).toLocaleTimeString('uk-UA', {hour: '2-digit', minute: '2-digit'})} · ${fmtDur(e.b - e.a)}`}
       <div class="note">Маршрутів: ${e.ids.length}${e.ids.length ? ' · натисніть, щоб подивитись на карті' : ''}</div></div>`).join('')}
-    <div class="note">Маршрути записуються лише на цьому телефоні (цілі ближче ${cfg.histKm} км, ${cfg.histDays} днів) і лише коли програма відкрита або працює у фоні.</div></div>`;
+    <div class="note">Маршрути записуються лише на цьому телефоні (цілі ближче ${cfg.histKm} км, ${cfg.histDays} днів). ${NATIVE ? 'Запис іде завжди, навіть коли екран програми закритий — поки увімкнене фонове сповіщення.' : 'На iPhone запис іде лише коли програма відкрита.'}</div></div>`;
   V.querySelectorAll('[data-ep]').forEach(el => el.onclick = () => histShow(eps[+el.dataset.ep]));
 }
 function histShow(e){
