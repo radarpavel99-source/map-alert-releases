@@ -393,6 +393,7 @@ function bindExtras(){
     try { const d = JSON.parse(decodeURIComponent(escape(atob(T.value.trim().replace(/^MAPALERT1:/, ''))))); Object.assign(cfg, d); save(); banner('✅ Відновлено', '#1f6b3a'); renderFriends(); }
     catch(e) { banner('Не вдалося прочитати копію'); } };
 }
+function friendRadar(i){ const f = cfg.friends[i]; if (!f) return; st.focus = {lat: f.lat, lon: f.lon, name: f.name}; hideTip(); quickToggles(); show('radarView'); renderAll(); drawRadar(); }
 function renderFriends(){
   const V = $('friendsView');
   const lvl = l => l === 'red' ? ['ТРИВОГА','#b00020'] : l === 'yellow' ? ['загроза','#b8860b'] : ['спокійно','#1f6b3a'];
@@ -407,7 +408,7 @@ function renderFriends(){
     V.innerHTML = `<div class="card"><h3>Додати друга або своє місце</h3>
     <div class="fr-add"><input id="frName" placeholder="Імʼя"></div>
     <div class="fr-add"><input id="frQ" placeholder="Населений пункт"><button class="btn" id="frFind">Знайти</button></div><div id="frRes" class="results"></div>
-    <div class="note">Сповіщення, коли ціль ближче ${cfg.friendNearKm} км до друга (змінюється в налаштуваннях).</div></div>` + '<div id="frCards"></div>';
+    <div class="note">Натисніть на друга — відкриється його радар. Сповіщення, коли ціль ближче ${cfg.friendNearKm} км до друга (змінюється в налаштуваннях).</div></div>` + '<div id="frCards"></div>';
     $('frFind').onclick = async () => { frSearch = withRaion(await fetch(SEARCH + encodeURIComponent($('frQ').value.trim())).then(r => r.json()).catch(() => []));
       $('frRes').innerHTML = frSearch.map((r,i) => `<div data-i="${i}">${r.n} — ${r.r ? r.r + ', ' : ''}${r.o}</div>`).join('') || '<div>Нічого не знайдено</div>';
       $('frRes').querySelectorAll('[data-i]').forEach(el => el.onclick = () => { const r = frSearch[el.dataset.i];
@@ -417,7 +418,7 @@ function renderFriends(){
   $('frCards').innerHTML = (cards || '<div class="card">Друзів ще немає. Сюди ж можна додати свої місця: «Дім», «Робота», «Дача».</div>') + extrasHtml();
   bindExtras();
   V.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (confirm('Видалити ' + cfg.friends[b.dataset.del].name + '?')) { cfg.friends.splice(b.dataset.del, 1); save(); renderFriends(); } });
-  const focus = i => { const f = cfg.friends[i]; st.focus = {lat: f.lat, lon: f.lon, name: f.name}; quickToggles(); show('radarView'); renderAll(); drawRadar(); };
+  const focus = friendRadar;
   V.querySelectorAll('[data-focus]').forEach(c => c.onclick = e => { if (!e.target.closest('button')) focus(c.dataset.focus); });
   V.querySelectorAll('[data-rad]').forEach(b => b.onclick = () => focus(b.dataset.rad));
   V.querySelectorAll('[data-ren]').forEach(b => b.onclick = () => { const f = cfg.friends[b.dataset.ren], n = prompt('Нове імʼя', f.name);
@@ -534,7 +535,7 @@ function alerts(){
   st.zone = zTop;
   boardDraw(ok);
   const close = new Set(st.all.filter(t => t.d <= cfg.autoKm && typeOn(t)).map(t => t.id));
-  if ([...close].some(id => !st.autoSeen.has(id))) show('radarView');
+  if ([...close].some(id => !st.autoSeen.has(id))) { if (st.focus) { st.focus = null; quickToggles(); } show('radarView'); }   // danger next to me: back to my own radar
   st.autoSeen = close;
   st.lastD = Object.fromEntries(st.all.map(t => [t.id, t.d]));
 }
@@ -595,7 +596,7 @@ function liveZone(t, l){
 
 // ---------- radar ----------
 const cv = $('cv'), ctx = cv.getContext('2d');
-let spots = [], sweepA = 0, bgImg = null, bgKey = '';
+let friendSpots = [], spots = [], sweepA = 0, bgImg = null, bgKey = '';
 const BG = {classic:null,
   sat:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
   topo:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
@@ -691,11 +692,12 @@ async function buildBg(size, rng){
 // radar centred on a friend's point: the same drawing with that point as the centre; distances recomputed
 function withFocus(fn){
   const F = st.focus; if (!F || cfg.lat == null) return fn();
-  const keep = [cfg.lat, cfg.lon, cfg.name], ds = st.all.map(t => [t.d, t.eta]), tm = tgMarks.map(k => k.d);
+  const keep = [cfg.lat, cfg.lon, cfg.name], ds = st.all.map(t => [t.d, t.eta, t.closing]), tm = tgMarks.map(k => k.d);
   cfg.lat = F.lat; cfg.lon = F.lon; cfg.name = '👤 ' + F.name;
-  st.all.forEach(t => { t.d = dist(F.lat, F.lon, t.lat, t.lon); t.eta = null; });   // arrival time is only known for your own point
+  st.all.forEach(t => { t.d = dist(F.lat, F.lon, t.lat, t.lon); t.eta = null; t.closing = null;   // arrival time for this point, from the course and speed
+    if (t.heading != null && t.speed) { t.closing = t.speed * Math.cos((t.heading - brg(t.lat, t.lon, F.lat, F.lon)) * D2R); if (t.closing > 5) t.eta = t.d / t.closing * 60; } });
   tgMarks.forEach(k => k.d = dist(F.lat, F.lon, k.lat, k.lon));
-  try { return fn(); } finally { [cfg.lat, cfg.lon, cfg.name] = keep; st.all.forEach((t,i) => [t.d, t.eta] = ds[i]); tgMarks.forEach((k,i) => k.d = tm[i]); }
+  try { return fn(); } finally { [cfg.lat, cfg.lon, cfg.name] = keep; st.all.forEach((t,i) => [t.d, t.eta, t.closing] = ds[i]); tgMarks.forEach((k,i) => k.d = tm[i]); }
 }
 function drawRadar(){ return withFocus(drawRadarCore); }
 function drawRadarCore(){
@@ -760,8 +762,10 @@ function drawRadarCore(){
     ctx.arc(C[0],C[1],R,a-Math.PI/2-(i+1)*0.05,a-Math.PI/2-i*0.05); ctx.fill(); }
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(C[0],C[1],4,0,7); ctx.fill();
   // friends and own places on the radar
+  friendSpots = [];
   if (cfg.friendsRadar) for (const f of cfg.friends) { const d = dist(cfg.lat,cfg.lon,f.lat,f.lon); if (d > rng || d < .3) continue;
     const b = (brg(cfg.lat,cfg.lon,f.lat,f.lon) - rot())*D2R, x = C[0]+Math.sin(b)*d*sc, y = C[1]-Math.cos(b)*d*sc;
+    friendSpots.push([x, y + 4, cfg.friends.indexOf(f)]);
     const hot = st.all.some(t => dist(f.lat,f.lon,t.lat,t.lon) <= cfg.friendNearKm);
     ctx.fillStyle = hot ? '#ff4d4d' : '#4fc3f7'; ctx.beginPath(); ctx.arc(x,y-3,3.5,0,7); ctx.fill(); ctx.beginPath(); ctx.arc(x,y+5,6,Math.PI,0); ctx.fill();
     ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(f.name, x, y+18); }
@@ -826,6 +830,8 @@ function tick(ts){ const el = Math.min(200, (ts || 0) - tickT); tickT = ts || 0;
 cv.addEventListener('click', e => {
   const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
   const best = spots.reduce((b,p) => { const d = (p[0]-x)**2+(p[1]-y)**2; return d < b[0] ? [d,p] : b; }, [1e9,null]);
+  const fr = friendSpots.reduce((b,p) => { const d = (p[0]-x)**2+(p[1]-y)**2; return d < b[0] ? [d,p] : b; }, [1e9,null]);
+  if (fr[1] && fr[0] < 26*26 && fr[0] < best[0]) return friendRadar(fr[1][2]);   // a tap on a friend opens the radar around him
   if (best[1] && best[0] < 30*30) showTip(best[1][2]); else hideTip();
 });
 // pinch to zoom the radar range
@@ -1070,7 +1076,7 @@ function drawMap(){
   trkBar(); drawPlaceLayer();
   if (!map) return;
   mapLayer.clearLayers(); meLayer.clearLayers();
-  cfg.friends.forEach(f => L.marker([f.lat,f.lon], {icon: L.divIcon({className:'', html:'<div style="font-size:22px;line-height:22px">👤</div>', iconSize:[22,22], iconAnchor:[11,11]})}).addTo(meLayer).bindTooltip(f.name, {permanent:true, direction:'top', className:'tlbl'}));
+  cfg.friends.forEach((f, i) => L.marker([f.lat,f.lon], {icon: L.divIcon({className:'', html:'<div style="font-size:22px;line-height:22px">👤</div>', iconSize:[22,22], iconAnchor:[11,11]})}).addTo(meLayer).bindTooltip(f.name, {permanent:true, direction:'top', className:'tlbl'}).on('click', () => friendRadar(i)));
   if (cfg.lat == null) return;
   L.circleMarker([cfg.lat,cfg.lon], {radius:6, color:'#fff', fillColor:'#1e88e5', fillOpacity:1}).addTo(meLayer);
   L.circle([cfg.lat,cfg.lon], {radius:cfg.radius*1000, color:'#d62828', fill:false, dashArray:'6'}).addTo(meLayer);
@@ -1102,21 +1108,25 @@ function drawMap(){
 }
 
 // ---------- list / header / panel ----------
-function renderAll(){ return withFocus(renderAllCore); }
+// the panel at the top is always about my own position, also while a friend's radar is open
+function drawPanel(){
+  const rng = Math.max(cfg.radius * cfg.radarRange, 10), inr = st.all.filter(t => t.d <= rng), mine = st.focus ? '📍 ВАША ПОЗИЦІЯ · ' : '';
+  const p = $('panel');
+  if (cfg.lat == null) { p.className = 'clear'; p.textContent = 'Вкажіть місце в налаштуваннях'; }
+  else if (!inr.length) { p.className = 'clear'; p.textContent = `${mine}✅ У радіусі ${rng.toFixed(0)} км цілей немає`; }
+  else { const zlv = t => !cfg.zoneOn ? 0 : t.d <= cfg.nearKm ? 2 : t.d <= cfg.attentionKm ? 1 : 0;
+    const t = inr.slice().sort((a,b) => (zlv(b) - zlv(a)) || ((a.eta ?? 1e9) - (b.eta ?? 1e9)) || a.d - b.d)[0];
+    const zl = !cfg.zoneOn ? 0 : t.d <= cfg.nearKm ? 2 : t.d <= cfg.attentionKm ? 1 : 0;
+    p.className = t.d <= cfg.radius ? 'danger' : ''; p.style.background = zl === 2 ? '#c00000' : zl === 1 ? '#c06a00' : '';
+    p.innerHTML = `${mine}${['⚠ НАЙБЛИЖЧА','🟠 ОСОБЛИВА УВАГА','🔴 ЦІЛЬ ПОРУЧ'][zl]}: ${tname(t)}<br>${t.d.toFixed(0)} км · ${fmtSpeed(t)}<br>` + (t.eta != null ? `ПІДЛІТ ${fmtEta(t)} (о ${clock(t.eta)})` : fmtEta(t)) + (zl ? shelterLine().replace('\n','<br>') : ''); }
+}
+function renderAll(){ const r = withFocus(renderAllCore); drawPanel(); return r; }
 function renderAllCore(){
   drawDriver();
   $('dot').style.background = st.error ? '#777' : (st.near.length || st.zone === 2) ? '#d62828' : st.zone === 1 ? '#ff9f1c' : '#2e8b57';
   $('place').textContent = cfg.name ? `${cfg.name} · ${cfg.radius} км` : 'Місце не вибране';
   $('upd').textContent = st.gpsWarn ? '⚠ РЕБ' : st.error ? 'немає звʼязку' : st.updated ? st.updated.toLocaleTimeString('uk-UA') : '';
   const rng = Math.max(cfg.radius * cfg.radarRange, 10), inr = st.all.filter(t => t.d <= rng);
-  const p = $('panel');
-  if (cfg.lat == null) { p.className = 'clear'; p.textContent = 'Вкажіть місце в налаштуваннях'; }
-  else if (!inr.length) { p.className = 'clear'; p.textContent = `✅ У радіусі ${rng.toFixed(0)} км цілей немає`; }
-  else { const zlv = t => !cfg.zoneOn ? 0 : t.d <= cfg.nearKm ? 2 : t.d <= cfg.attentionKm ? 1 : 0;
-    const t = inr.slice().sort((a,b) => (zlv(b) - zlv(a)) || ((a.eta ?? 1e9) - (b.eta ?? 1e9)) || a.d - b.d)[0];
-    const zl = !cfg.zoneOn ? 0 : t.d <= cfg.nearKm ? 2 : t.d <= cfg.attentionKm ? 1 : 0;
-    p.className = t.d <= cfg.radius ? 'danger' : ''; p.style.background = zl === 2 ? '#c00000' : zl === 1 ? '#c06a00' : '';
-    p.innerHTML = `${['⚠ НАЙБЛИЖЧА','🟠 ОСОБЛИВА УВАГА','🔴 ЦІЛЬ ПОРУЧ'][zl]}: ${tname(t)}<br>${t.d.toFixed(0)} км · ${fmtSpeed(t)}<br>` + (t.eta != null ? `ПІДЛІТ ${fmtEta(t)} (о ${clock(t.eta)})` : fmtEta(t)) + (zl ? shelterLine().replace('\n','<br>') : ''); }
   const rk = t => cfg.zoneOn && t.d <= cfg.nearKm ? 0 : t.eta != null ? 1 : 2;   // soonest arrival on top
   $('table').innerHTML = inr.slice().sort((a,b) => rk(a) - rk(b) || (rk(a) === 1 ? a.eta - b.eta : 0) || a.d - b.d).slice(0, BOARD_MAX).map(t => { const b = brg(cfg.lat, cfg.lon, t.lat, t.lon);
     return `<div class="r"><i style="background:${tcol(t)}"></i><b>${esc(tname(t))}</b><span>${arrowTxt(b)} ${Math.round(b)}°</span><u>${t.d.toFixed(0)} км</u><u>${fmtEta(t)}</u></div>`; }).join('');
