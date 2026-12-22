@@ -95,7 +95,7 @@ body.monitor nav,body.monitor header,body.monitor #qt,body.monitor #table,body.m
 #setTabs button.on{background:#22c55e;color:#04140a;font-weight:700;border-color:#22c55e}
 #cdn{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 56px);z-index:3200;background:#b00020;color:#fff;border-radius:14px;padding:6px 12px;font-size:30px;text-align:center;display:none;box-shadow:0 4px 18px #0008}
 #cdn small{display:block;font-size:11px;opacity:.85}
-body.dim #cv,body.dim .leaflet-container{filter:brightness(.55)}
+body.dim #cv,body.dim .leaflet-container{filter:brightness(.7)!important}
 #kid{position:fixed;inset:0;z-index:3900;display:none;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-size:44px;font-weight:900;text-align:center;line-height:1.15;user-select:none}
 #kid small{font-size:13px;font-weight:400;opacity:.7;margin-top:40px}
 #offl{position:fixed;left:0;right:0;top:0;z-index:3700;background:#6b21a8;color:#fff;font-weight:700;text-align:center;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;display:none}
@@ -150,7 +150,7 @@ const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   radarRange:2, rings:'5,10,15,20,25,30', ringStep:10, sweep:'dashed', labels:true, bg:'dark', names:true, courseKm:30,
   mapStyle:'dark', mapRange:3,
   role:'', shot:true, privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
-  quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:true, ovMode:'near', overlayKm:50, ovRadar:true, ovRadarKm:15, ovRadarSize:95, mapAll:true, zoneRadar:true, radarCounts:true, hourly:true, records:true, oblastBorders:true, oblastNames:true, raionCount:true, threatSector:true, fastNear:true, fastKm:30, noDup:true, autoDim:true, trip:false, tripKm:20, groups:true, whereTo:true, turnAlert:true, pauseUntil:0, citySwipe:true, dirVib:false, voiceBtn:true, evLog:true, overlayAlpha:95,
+  quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:true, ovMode:'near', overlayKm:50, ovRadar:true, ovRadarKm:15, ovRadarSize:95, mapAll:true, zoneRadar:true, radarCounts:true, hourly:true, records:true, oblastBorders:true, oblastNames:true, raionCount:true, threatSector:true, fastNear:true, fastKm:30, noDup:true, autoDim:false, radarBright:100, trip:false, tripKm:20, groups:true, whereTo:true, turnAlert:true, pauseUntil:0, citySwipe:true, dirVib:false, voiceBtn:true, evLog:true, overlayAlpha:95,
   redNight:false, simpleMode:false, radarScan:true, radarFont:'12', tgSmooth:true, tgForecast:true, tgGroups:true, tgCard:true, tgGone:true, tgRisk:true, mapType:'all', histOn:true, histKm:150, histDays:7, firstAidBtn:true, weekAuto:true, walkTimes:true, voiceByType:false, routeOn:false, routeTo:0, routeKm:10, nightCompare:true, replay:true, watchVib:false, cmpBatt:true, cmpBattPct:20, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
   places:[], sounds:{ballistic:'siren',missile:'siren',uav:'beep',near:'siren',clear:'chime'}, vibTypes:true, batterySaver:true, batteryPct:15, shelterSince:0,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
@@ -160,6 +160,7 @@ if (!cfg.zoneOnceSet) { cfg.zoneOnceSet = true; cfg.zoneRepeat = 0; }  // one-ti
 if (!cfg.privacySet) { cfg.privacySet = true; cfg.privacy = true; }  // one-time: private by default
 if (!cfg.mapBgSet) { cfg.mapBgSet = true; if (cfg.bg === 'classic') { cfg.bg = 'dark'; cfg.names = true; } }  // one-time: map under the radar
 if (!cfg.mapV3) { cfg.mapV3 = true; cfg.tracks = 'live'; }   // one-time: map shows live movement, history lives in its own tab
+if (!cfg.dimOff) { cfg.dimOff = true; cfg.autoDim = false; }   // one-time: the radar looked too dark at night
 if (!cfg.mapV2) { cfg.mapV2 = true; cfg.mapAll = true; }   // one-time: every target on the map
 if (!cfg.ovV2) { cfg.ovV2 = true; cfg.overlay = true; cfg.ovRadar = true; cfg.ovAsked = false; }   // one-time: floating radar on for everyone
 if (!cfg.compassSet) { cfg.compassSet = true; cfg.compass = true; }  // one-time: turn compass mode on
@@ -692,7 +693,7 @@ function loadTile(url){ return new Promise(res => { const i = new Image(); i.onl
 // ---------- built-in offline map (Natural Earth, public domain): rivers, reservoirs, main roads, railways ----------
 let BASE = null;
 fetch('lib/basemap.json').then(r => r.json()).then(d => { BASE = d; bgKey = ''; if (map) setTiles(); }).catch(() => {});
-const BASE_STYLE = {lakes:['#1d4f7a', 0], rivers:['#3a7fc0', 1.4], roads:['#8a7346', 1.2], rail:['#6d6d6d', .8]};
+const BASE_STYLE = {lakes:['#26679f', 0], rivers:['#4ba5fa', 1.4], roads:['#b3965b', 1.2], rail:['#8e8e8e', .8]};
 function drawBase(g, P, scale){   // P: [lon,lat] -> [x,y]
   if (!BASE || !cfg.offlineMap) return;
   for (const k of ['lakes','rivers','rail','roads']) { const [col, w] = BASE_STYLE[k];
@@ -758,7 +759,8 @@ function drawRadarCore(){
   for (const sh of cfg.shelters) {   // my shelters
     const d = dist(cfg.lat, cfg.lon, sh.lat, sh.lon), a = (brg(cfg.lat, cfg.lon, sh.lat, sh.lon) - rot())*D2R, r = Math.min(d*R/rng, R-8);
     ctx.font = '14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🛡', C[0] + Math.sin(a)*r, C[1] - Math.cos(a)*r + 5); }
-  ctx.lineWidth = 1; ctx.strokeStyle = '#1f7a3a'; ctx.textAlign = 'left';
+  ctx.lineWidth = 1; ctx.strokeStyle = '#2fb35c'; ctx.textAlign = 'left';
+  cv.style.filter = +cfg.radarBright !== 100 ? `brightness(${cfg.radarBright / 100})` : '';
   const FS = Math.max(9, Math.min(18, +cfg.radarFont || 12)), nums = [];
   const rl = rings(rng), every = Math.floor(rl.length/12) + 1;
   rl.forEach((km,i) => { const r = km*sc; if (r < 6) return; ctx.lineWidth = (km===10||km===30||km%50===0) ? 2 : 1;
@@ -769,10 +771,10 @@ function drawRadarCore(){
     ctx.save(); ctx.strokeStyle = '#7CFC9A'; ctx.fillStyle = '#9fe8b0'; ctx.textAlign = 'center';
     for (let d = 0; d < 360; d += 5) {
       const a = (d - rot())*D2R, sx = Math.sin(a), cy = -Math.cos(a), len = d % 30 === 0 ? 9 : d % 10 === 0 ? 6 : 3;
-      ctx.globalAlpha = d % 10 === 0 ? .8 : .45; ctx.lineWidth = d % 30 === 0 ? 1.5 : 1;
+      ctx.globalAlpha = d % 10 === 0 ? 1 : .65; ctx.lineWidth = d % 30 === 0 ? 1.5 : 1;
       ctx.beginPath(); ctx.moveTo(C[0]+sx*R, C[1]+cy*R); ctx.lineTo(C[0]+sx*(R-len), C[1]+cy*(R-len)); ctx.stroke();
       if (d % 30 === 0) {
-        ctx.globalAlpha = .18; ctx.setLineDash([2,4]); ctx.beginPath(); ctx.moveTo(C[0],C[1]); ctx.lineTo(C[0]+sx*(R-9), C[1]+cy*(R-9)); ctx.stroke(); ctx.setLineDash([]);
+        ctx.globalAlpha = .3; ctx.setLineDash([2,4]); ctx.beginPath(); ctx.moveTo(C[0],C[1]); ctx.lineTo(C[0]+sx*(R-9), C[1]+cy*(R-9)); ctx.stroke(); ctx.setLineDash([]);
         if (d % 90) { ctx.globalAlpha = 1; otx(ctx, d + '°', C[0]+sx*(R-20), C[1]+cy*(R-20)+4, '#fff', FS - 1); }
       }
     }
@@ -794,7 +796,7 @@ function drawRadarCore(){
   const scan = cfg.radarScan && cfg.sweep !== 'none', shown = scan ? scanUpdate() : st.all, tNow = Date.now();
   const a = sweepA*D2R, ex = C[0]+Math.sin(a)*R, ey = C[1]-Math.cos(a)*R;
   if (scan) { ctx.save(); ctx.lineWidth = 2;   // beam with a soft tail
-    for (let i = 0; i < 24; i++) { ctx.fillStyle = `rgba(80,230,130,${.2 * (1 - i / 24) ** 1.6})`; ctx.beginPath(); ctx.moveTo(C[0], C[1]); ctx.arc(C[0], C[1], R, a - Math.PI/2 - (i + 1)*.03, a - Math.PI/2 - i*.03); ctx.fill(); }
+    for (let i = 0; i < 24; i++) { ctx.fillStyle = `rgba(80,230,130,${.3 * (1 - i / 24) ** 1.6})`; ctx.beginPath(); ctx.moveTo(C[0], C[1]); ctx.arc(C[0], C[1], R, a - Math.PI/2 - (i + 1)*.03, a - Math.PI/2 - i*.03); ctx.fill(); }
     ctx.strokeStyle = '#7dffa8'; if (cfg.sweep === 'dashed') ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(C[0],C[1]); ctx.lineTo(ex,ey); ctx.stroke(); ctx.restore(); }
   else if (cfg.sweep === 'line' || cfg.sweep === 'dashed') { ctx.strokeStyle = cfg.sweep==='line' ? '#1e5a32' : '#28703c'; ctx.lineWidth = 1;
     if (cfg.sweep==='dashed') ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(C[0],C[1]); ctx.lineTo(ex,ey); ctx.stroke(); ctx.setLineDash([]); }
@@ -823,7 +825,7 @@ function drawRadarCore(){
   spots = [];
   for (const t of shown) {
     if (t.d > rng) continue;
-    const age = scan ? (tNow - t.scan) / SCAN_MS : 1, fade = scan ? 1 - .4 * Math.min(1, age) : 1;
+    const age = scan ? (tNow - t.scan) / SCAN_MS : 1, fade = scan ? 1 - .15 * Math.min(1, age) : 1;
     const b = (brg(cfg.lat,cfg.lon,t.lat,t.lon) - rot())*D2R, x = C[0]+Math.sin(b)*t.d*sc, y = C[1]-Math.cos(b)*t.d*sc;
     spots.push([x,y,t.src || t]);
     if (scan && age < .35) { ctx.strokeStyle = `rgba(150,255,190,${1 - age / .35})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 9 + age * 45, 0, 7); ctx.stroke(); }
@@ -1923,7 +1925,7 @@ function drawBorders(ctx, C, R, rng){
   for (const f of AREAS.oblasts.features) { const mine = f.properties.key === me.okey; let near = false, sx = 0, sy = 0, n = 0;
     for (const ring of geoRings(f.geometry)) { ctx.beginPath(); ring.forEach((p, i) => { const q = P(p[0], p[1]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]);
         if (i % 25 === 0) { sx += p[0]; sy += p[1]; n++; if (dist(cfg.lat, cfg.lon, p[1], p[0]) < rng) near = true; } });
-      if (mine) { ctx.strokeStyle = '#ffd60a'; ctx.lineWidth = 3; ctx.globalAlpha = .9; } else { ctx.strokeStyle = '#9fe8b0'; ctx.lineWidth = 1; ctx.globalAlpha = .35; }
+      if (mine) { ctx.strokeStyle = '#ffd60a'; ctx.lineWidth = 3; ctx.globalAlpha = .9; } else { ctx.strokeStyle = '#9fe8b0'; ctx.lineWidth = 1; ctx.globalAlpha = .6; }
       ctx.stroke(); }
     if (!mine && near && n && cfg.oblastNames) { const q = P(sx / n, sy / n); if (Math.hypot(q[0] - C[0], q[1] - C[1]) < R - 20) {
       ctx.globalAlpha = .7; ctx.fillStyle = '#9fe8b0'; ctx.font = 'italic 11px sans-serif'; ctx.textAlign = 'center';
@@ -2299,6 +2301,7 @@ function settingsUI(){
   ${num('radarRange','Дальність (× радіус), або щипок двома пальцями',0.5,8,0.5)}
   <div class="row"><span>Кола сітки, км</span><input type="text" data-k="rings" value="${cfg.rings}"></div>
   ${num('ringStep','Далі кожні, км',1,200)}
+  ${num('radarBright','☀ Яскравість радара, % (100 = звичайна)',60,180,10)}
   ${sel('sweep','Риска радара',{line:'Тонка тьмяна лінія',trail:'Слабкий шлейф',dashed:'Тьмяний пунктир',none:'Без риски'})}
   ${sel('bg','Вид радара',{classic:'Класичний (зелений)',sat:'Супутник',topo:'Топографічна',dark:'Темна карта'})}
   ${chk('names','Назви населених пунктів')}
