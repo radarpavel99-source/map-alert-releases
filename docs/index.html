@@ -2299,7 +2299,8 @@ const TG_FILTER = {all: () => true, uav: t => t.type === 'uav' && !isJet(t), jet
 function tgShown(t){ return t.d <= cfg.radius || (TG_FILTER[cfg.mapType] || TG_FILTER.all)(t); }
 // vanished targets
 let GONE = []; try { GONE = JSON.parse(localStorage.getItem('gone') || '[]'); } catch(e) {}
-let goneLast = null;
+let goneLast = null; const GONE_KEEP = 5 * 60e3;   // the ✖ of a vanished target stays this long
+setInterval(() => { if (GONE.some(g => Date.now() - g.ts >= GONE_KEEP)) { GONE = GONE.filter(g => Date.now() - g.ts < GONE_KEEP); try { localStorage.setItem('gone', JSON.stringify(GONE)); } catch(e) {} if (map && mapLayer) renderAll(); } }, 10000);
 // ---------- animations: explosions reported by channels, vanished targets ----------
 let FX = [];   // {k:'boom'|'gone', lat, lon, t0, t, label}
 const LOST = new Map(), boomSeen = new Set(), BOOM_MS = 2600, GONE_MS = 4500;
@@ -2357,7 +2358,7 @@ function tgGoneCheck(list){
     if (tgFollow === t.id) { say(`${tname(t)}, за якою ви стежили, зникла з радара.`); tgFollow = null; }
   }
   goneLast = list.map(t => ({id: t.id, lat: t.lat, lon: t.lon, d: t.d, heading: t.heading, type: t.type, title: t.title, subtype: t.subtype}));
-  GONE = GONE.filter(g => now - g.ts < 3 * 3600e3).slice(-100); try { localStorage.setItem('gone', JSON.stringify(GONE)); } catch(e) {}
+  GONE = GONE.filter(g => now - g.ts < GONE_KEEP).slice(-100); try { localStorage.setItem('gone', JSON.stringify(GONE)); } catch(e) {}
 }
 // follow one target: voice every 10 km, vibrate
 let tgFollow = null, tgFollowKm = null;
@@ -2391,7 +2392,7 @@ showTip = function(t){ showTipBase(t); const zl = $('zoneLive'); if (zl) zl.styl
   $('tgFol').onclick = ev => { ev.stopPropagation(); tgFollow = tgFollow === t.id ? null : t.id; tgFollowKm = null; if (tgFollow) say(`Стежу за ціллю: ${tname(t)}.`); showTip(t); }; };
 function tgDraw(){   // extra layers on the live map
   if (!map || cfg.lat == null) return;
-  if (cfg.tgGone) for (const g of GONE) L.marker([g.lat, g.lon], {icon: L.divIcon({className: '', html: '<div style="color:#ff6b6b;font:700 16px sans-serif;text-shadow:0 0 3px #000">✖</div>', iconSize: [16, 16], iconAnchor: [8, 8]})})
+  if (cfg.tgGone) for (const g of GONE) if (Date.now() - g.ts < GONE_KEEP) L.marker([g.lat, g.lon], {icon: L.divIcon({className: '', html: '<div style="color:#ff6b6b;font:700 16px sans-serif;text-shadow:0 0 3px #000">✖</div>', iconSize: [16, 16], iconAnchor: [8, 8]})})
     .addTo(mapLayer).bindTooltip(`${g.n} зникла ${new Date(g.ts).toLocaleTimeString('uk-UA', {hour: '2-digit', minute: '2-digit'})}`);
   const list = st.all.filter(t => (cfg.mapAll || t.d <= cfg.radius * cfg.mapRange) && tgShown(t));
   if (cfg.tgForecast) for (const t of list) { const f = tgForecast(t); if (!f) continue; const col = tcol(t) === '#000000' ? '#ddd' : tcol(t);
@@ -2563,7 +2564,7 @@ function settingsUI(){
   ${chk('tgForecast','Прогноз курсу на 5/10/15 хв (з поворотами)')}
   ${chk('tgGroups','Обʼєднувати близькі цілі в групи ×N')}
   ${chk('tgCard','Розширена картка цілі (час, звідки, ризик, стежити)')}
-  ${chk('tgGone','Позначати, де ціль зникла (✖, 3 год)')}
+  ${chk('tgGone','Позначати, де ціль зникла (✖, 5 хв)')}
   ${chk('fx','💥 Анімація вибухів і зникнення цілей')}
   <div class="row"><span>Подивитися, як це виглядає</span><button class="btn alt" id="fxBtn">▶ Приклад</button></div>
   ${chk('tgRisk','Показувати ризик пройти через вашу зону')}
