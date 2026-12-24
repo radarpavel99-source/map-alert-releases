@@ -154,7 +154,7 @@ const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   mapStyle:'dark', mapRange:3,
   role:'', shot:false, atc:'0', friendAlarm:true, shelterTell:true, shelterMin:0, hidePlaces:false, micSens:'1', privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
   quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:true, ovMode:'near', overlayKm:50, ovRadar:true, ovRadarKm:15, ovRadarSize:95, mapAll:true, zoneRadar:true, radarCounts:true, hourly:true, records:true, oblastBorders:true, oblastNames:true, raionCount:true, threatSector:true, fastNear:true, fastKm:30, noDup:true, autoDim:false, radarBright:100, trip:false, tripKm:20, groups:true, whereTo:true, turnAlert:true, pauseUntil:0, citySwipe:true, dirVib:false, voiceBtn:true, evLog:true, overlayAlpha:95,
-  redNight:false, simpleMode:false, radarScan:true, radarFont:'12', tgSmooth:true, tgForecast:true, tgGroups:true, tgCard:true, tgGone:true, fx:true, tgRisk:true, mapType:'all', histOn:true, histKm:150, histDays:7, firstAidBtn:true, weekAuto:true, walkTimes:true, voiceByType:false, routeOn:false, routeTo:0, routeKm:10, nightCompare:true, replay:true, watchVib:false, cmpBatt:true, cmpBattPct:20, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
+  redNight:false, simpleMode:false, radarScan:true, radarFont:'12', tgSmooth:true, tgForecast:true, tgGroups:true, tgCard:true, tgGone:true, fx:true, tgRisk:true, mapType:'all', histOn:true, histKm:1500, histNear:false, histDays:7, firstAidBtn:true, weekAuto:true, walkTimes:true, voiceByType:false, routeOn:false, routeTo:0, routeKm:10, nightCompare:true, replay:true, watchVib:false, cmpBatt:true, cmpBattPct:20, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
   places:[], sounds:{ballistic:'siren',missile:'siren',uav:'beep',near:'siren',clear:'chime'}, vibTypes:true, batterySaver:true, batteryPct:15, shelterSince:0,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem('cfg') || '{}'));
@@ -162,6 +162,7 @@ cfg.types = Object.assign({}, DEF.types, cfg.types || {});
 if (!cfg.zoneOnceSet) { cfg.zoneOnceSet = true; cfg.zoneRepeat = 0; }  // one-time: zone warning once per target
 if (!cfg.privacySet) { cfg.privacySet = true; cfg.privacy = true; }  // one-time: private by default
 if (!cfg.mapBgSet) { cfg.mapBgSet = true; if (cfg.bg === 'classic') { cfg.bg = 'dark'; cfg.names = true; } }  // one-time: map under the radar
+if (!cfg.histV2) { cfg.histV2 = true; cfg.histKm = 1500; }   // one-time: routes over the whole country, for the map of an attack
 if (!cfg.mapV3) { cfg.mapV3 = true; cfg.tracks = 'live'; }   // one-time: map shows live movement, history lives in its own tab
 if (!cfg.shotCiv) { cfg.shotCiv = true; cfg.shot = false; }   // one-time: screenshots are allowed for civilians
 if (!cfg.dimOff) { cfg.dimOff = true; cfg.autoDim = false; }   // one-time: the radar looked too dark at night
@@ -2212,7 +2213,9 @@ function histRecord(list){   // targets within histKm, one point a minute or on 
   const now = Date.now();
   for (const t of list) {
     if (t.d > cfg.histKm && !HIST[t.id]) continue;
-    const h = HIST[t.id] = HIST[t.id] || {y: t.type, j: isJet(t) ? 1 : 0, n: tname(t), p: []};
+    const isNew = !HIST[t.id], h = HIST[t.id] = HIST[t.id] || {y: t.type, j: isJet(t) ? 1 : 0, n: tname(t), p: []};
+    if (!h.k) { const k = rtTitleKind(t.title); if (k) h.k = k; }
+    if (isNew && Array.isArray(t.trail)) h.p = t.trail.map(q => [Date.parse(q.t), +(+q.lat).toFixed(3), +(+q.lon).toFixed(3)]).filter(q => q[0] < now - 1000 && q[0] > now - 12*3600e3 && isFinite(q[1]) && isFinite(q[2])).sort((a, b) => a[0] - b[0]);   // what the source already knows about its way
     const p = h.p, l = p[p.length - 1], b = p[p.length - 2];
     const turn = l && b && Math.abs(((brg(b[1], b[2], l[1], l[2]) - brg(l[1], l[2], t.lat, t.lon) + 540) % 360) - 180) > 20;
     if (!l || (dist(l[1], l[2], t.lat, t.lon) > 0.5 && (now - l[0] > 60e3 || turn)) || now - l[0] > 600e3)
@@ -2258,6 +2261,7 @@ function renderHistory(){
     V.innerHTML = `<div style="padding:10px"><h2 style="margin:4px 0 8px">🕘 Історія цілей</h2>${tabs}
       <button class="btn" id="hHeat" style="margin-bottom:8px">🔥 Теплова карта</button>
       ${(() => { const c = Object.entries(tgCorridors()).sort((a, b) => b[1] - a[1]).slice(0, 3); return c.length ? `<div class="card"><b>🔁 Типові маршрути до вас</b><div class="note">${c.map(([k, v]) => `з ${k}: ${v}`).join(' · ')}</div></div>` : ''; })()}
+      ${ids.length ? `<div class="card" id="hAll" style="cursor:pointer;border-color:#19e6e0"><b>🗺 Усі цілі за добу на одній мапі</b></div>` : ''}
       ${ids.length ? '' : '<div class="note">Ще нічого не записано.</div>'}
       ${ids.slice(0, 200).map(id => { const h = HIST[id], p = h.p, a = p[0], z = p[p.length - 1];
         let km = 0, near = 1e9; for (let i = 0; i < p.length; i++) { if (i) km += dist(p[i-1][1], p[i-1][2], p[i][1], p[i][2]); if (cfg.lat != null) near = Math.min(near, dist(cfg.lat, cfg.lon, p[i][1], p[i][2])); }
@@ -2267,7 +2271,7 @@ function renderHistory(){
           <b>${String(h.n).replace(/[<>&]/g, '')}</b> · ${fmt(a[0])} — ${hm(z[0])}
           <div class="note">пролетіла ~${Math.round(km)} км · найближче до вас ${near < 1e9 ? Math.round(near) + ' км' : '—'}${from ? ' · зайшла з ' + from : ''} · точок: ${p.length}</div></div>`; }).join('')}</div>`;
     V.querySelectorAll('[data-hm]').forEach(b => b.onclick = () => { histMode = b.dataset.hm; renderHistory(); });
-    $('hHeat').onclick = histHeat;
+    $('hHeat').onclick = histHeat; if ($('hAll')) $('hAll').onclick = () => histShow(eps[eps.length - 1]);
     V.querySelectorAll('[data-tg]').forEach(el => el.onclick = () => { const p = HIST[el.dataset.tg].p; histShow({a: p[0][0] + 15 * 60e3, b: p[p.length - 1][0], ids: [el.dataset.tg]}); });
     return;
   }
@@ -2287,39 +2291,95 @@ function histBase(){   // base map for the History maps (own drawn one in privac
     const P = ([lon, lat]) => [((lon + 180) / 360 * n - co.x) * 256, ((1 - Math.asinh(Math.tan(lat * D2R)) / Math.PI) / 2 * n - co.y) * 256];
     drawBase(g, P, sc); return t; }}); new BaseLayer({maxZoom: 18}).addTo(histMap); } }
 }
+// ---------- map of the routes in the style of attack reviews: grey land, smooth coloured lines, silhouettes, bursts, legend ----------
+const RT_KINDS = {uav:['#19e6e0','Шахеди / БпЛА','shahed'], jet:['#ffc21a','Реактивні БпЛА','jet'], fpv:['#ff8ad8','FPV-дрони','shahed'], cruise:['#ff5157','Крилаті ракети','missile'], missile:['#ff8f8f','Ракети (тип невідомий)','missile'],
+  kalibr:['#2ee58f','Калібр / Іскандер-К','missile'], ballistic:['#ff7a18','Балістичні ракети','missile'], super:['#c3f01f','Надзвукові (Х-22, Онікс)','missile'], hyper:['#2ea3ff','Гіперзвукові (Кинджал, Циркон)','missile'], kab:['#b388ff','КАБ','missile'], aircraft:['#dfe6ea','Літаки','jet'], other:['#dfe6ea','Інші цілі','shahed']};
+function rtTitleKind(s){ s = (s || '').toLowerCase(); return /кинджал|циркон/.test(s) ? 'hyper' : /х-22|х-32|онікс/.test(s) ? 'super' : /калібр|іскандер-к/.test(s) ? 'kalibr' : ''; }
+const rtKind = h => h.k && RT_KINDS[h.k] ? h.k : h.j ? 'jet' : RT_KINDS[h.y] ? h.y : 'other';
+function rtSmooth(p){   // [ms, lat, lon] -> a smooth curve that still passes through every recorded place
+  const q = p.filter((x, i) => !i || dist(p[i-1][1], p[i-1][2], x[1], x[2]) > .3); if (q.length < 3) return q;
+  const out = [];
+  for (let i = 0; i < q.length - 1; i++) { const a = q[i-1] || q[i], b = q[i], c = q[i+1], d = q[i+2] || c, n = 8, seg = (u, v) => Math.max(.05, Math.sqrt(Math.hypot(u[1]-v[1], (u[2]-v[2])*.66)));
+    const t1 = seg(a, b), t2 = seg(b, c), t3 = seg(c, d);   // centripetal: no false loops on uneven steps
+    for (let k = 0; k < n; k++) { const s = k / n, r = [b[0] + (c[0] - b[0]) * s];
+      for (const z of [1, 2]) { const m1 = (a === b ? c[z] - b[z] : t2 * ((b[z]-a[z])/t1 - (c[z]-a[z])/(t1+t2) + (c[z]-b[z])/t2)), m2 = (d === c ? c[z] - b[z] : t2 * ((c[z]-b[z])/t2 - (d[z]-b[z])/(t2+t3) + (d[z]-c[z])/t3));
+        r.push(b[z]*(2*s**3 - 3*s*s + 1) + m1*(s**3 - 2*s*s + s) + c[z]*(3*s*s - 2*s**3) + m2*(s**3 - s*s)); }
+      out.push(r); } }
+  out.push(q[q.length - 1]); return out;
+}
+function rtShape(g, x, y, ang, kind, s){ const sh = SHAPES[RT_KINDS[kind][2]]; g.save(); g.translate(x, y); g.rotate(ang); g.beginPath(); sh.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0]*s, p[1]*s)); g.closePath();
+  g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = '#0b0c0d'; g.stroke(); g.fillStyle = RT_KINDS[kind][0]; g.fill(); g.restore(); }
+function rtBurst(g, x, y, r){ const star = (r1, r0, n, col, o) => { g.beginPath(); for (let i = 0; i < n*2; i++) { const a = i*Math.PI/n + o, q = i % 2 ? r0 : r1 * (.8 + .2*((i*5) % 3)/2); g[i ? 'lineTo' : 'moveTo'](x + Math.sin(a)*q, y - Math.cos(a)*q); } g.closePath(); g.fillStyle = col; g.fill(); };
+  g.save(); g.shadowColor = '#ff5a00'; g.shadowBlur = r*.8; star(r, r*.45, 9, '#e8330c', 0); g.shadowBlur = 0; star(r*.78, r*.36, 9, '#ff9a1c', .2); star(r*.45, r*.22, 7, '#fff3b0', .1); g.restore(); }
+function rtLand(g, W, H, P, z){   // grey country with the borders of the oblasts, big and small towns
+  g.fillStyle = '#141617'; g.fillRect(0, 0, W, H);
+  if (AREAS.oblasts) { g.beginPath(); for (const f of AREAS.oblasts.features) for (const poly of f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates) for (const ring of poly) ring.forEach((c, i) => { const [x, y] = P(c[1], c[0]); g[i ? 'lineTo' : 'moveTo'](x, y); });
+    g.fillStyle = '#43474a'; g.fill('evenodd'); g.strokeStyle = '#a3a9ad'; g.lineWidth = .8; g.setLineDash([5, 2]); g.stroke(); g.setLineDash([]); }
+  if (cfg.hidePlaces) return;
+  const seen = new Set(), busy = []; let small = 0; g.textAlign = 'center'; g.lineJoin = 'round';
+  const put = (p, fs, col) => { const [x, y] = P(p[1], p[2]), w = p[0].length*fs*.33 + 3; if (x < 0 || y < 0 || x > W || y > H) return false; const b = [x - w, y - fs - 4, x + w, y + 4];
+    if (busy.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) return false; busy.push(b);
+    g.font = `${fs > 11 ? 'bold ' : ''}${fs}px sans-serif`; g.lineWidth = 3; g.strokeStyle = 'rgba(20,22,23,.85)'; g.strokeText(p[0], x, y - 3); g.fillStyle = col; g.fillText(p[0], x, y - 3); g.fillRect(x - 1.5, y - 1.5, 3, 3); return true; };
+  for (const p of PLACES) if (p[4] !== 'київська' && p[3] > 60000 && !seen.has(p[4])) { seen.add(p[4]); put(p, z >= 6 ? 14 : 11, '#e4e8ea'); }
+  if (z >= 6) for (const p of PLACES) { if (small >= 70) break; if (put(p, 10, '#aab1b5')) small++; }
+}
+function rtDates(a, b){ const M = 'СІЧНЯ ЛЮТОГО БЕРЕЗНЯ КВІТНЯ ТРАВНЯ ЧЕРВНЯ ЛИПНЯ СЕРПНЯ ВЕРЕСНЯ ЖОВТНЯ ЛИСТОПАДА ГРУДНЯ'.split(' '), x = new Date(a), y = new Date(b), same = x.toDateString() === y.toDateString();
+  return `${same ? '' : x.getMonth() === y.getMonth() ? x.getDate() + '–' : x.getDate() + ' ' + M[x.getMonth()] + ' – '}${y.getDate()} ${M[y.getMonth()]} ${y.getFullYear()}`; }
+let HBOOM = []; try { HBOOM = JSON.parse(localStorage.getItem('histBoom') || '[]'); } catch(e) {}
+function histBoom(k){   // explosions reported by the channels are kept for the map of the routes
+  if (!cfg.histOn || HBOOM.some(b => Math.abs(b[0] - k.ts) < 600e3 && dist(b[1], b[2], k.lat, k.lon) < 3)) return;
+  HBOOM.push([k.ts, k.lat, k.lon]); HBOOM = HBOOM.filter(b => b[0] > Date.now() - cfg.histDays*864e5).slice(-1000); try { localStorage.setItem('histBoom', JSON.stringify(HBOOM)); } catch(e) {} }
 function histShow(e){
   const V = $('histView'); clearTimeout(histPlay);
   V.innerHTML = `<div style="position:absolute;inset:0;display:flex;flex-direction:column">
-    <div style="display:flex;gap:6px;padding:6px;align-items:center;background:#061a0d"><button class="btn alt" id="hBack">← Назад</button>
-      <button class="btn" id="hPlay">▶ Як летіли</button><span id="hT" style="margin-left:auto;font-weight:700"></span></div>
-    <div id="hMap" style="flex:1"></div></div>`;
+    <div style="display:flex;gap:6px;padding:6px;align-items:center;background:#141617;flex-wrap:wrap"><button class="btn alt" id="hBack">← Назад</button>
+      <button class="btn" id="hPlay">▶ Як летіли</button>${e.ids.length > 1 ? '<button class="btn alt" id="hNear"></button>' : ''}<span id="hT" style="margin-left:auto;font-weight:700"></span></div>
+    <div id="hMap" style="flex:1;position:relative"></div></div>`;
   $('hBack').onclick = renderHistory;
   if (histMap) { histMap.remove(); histMap = null; }
-  histMap = L.map('hMap', {zoomControl: false, attributionControl: false});
-  histBase();
-  histLayer = L.layerGroup().addTo(histMap);
-  const hm = ms => new Date(ms).toLocaleTimeString('uk-UA', {hour: '2-digit', minute: '2-digit'});
-  const from = e.a - 15 * 60e3, to = e.b, all = [];
-  const draw = upto => { histLayer.clearLayers();
-    if (cfg.lat != null) { L.circleMarker([cfg.lat, cfg.lon], {radius: 6, color: '#fff', fillColor: '#1e88e5', fillOpacity: 1}).addTo(histLayer);
-      L.circle([cfg.lat, cfg.lon], {radius: cfg.radius * 1000, color: '#d62828', fill: false, dashArray: '6'}).addTo(histLayer); }
-    for (const id of e.ids) { const h = HIST[id]; if (!h) continue;
-      const pts = h.p.filter(q => q[0] >= from && q[0] <= Math.min(to, upto)); if (!pts.length) continue;
-      const col = h.j ? TYPE_COLORS.jet : (TYPE_COLORS[h.y] || '#fff'), line = col === '#000000' ? '#f5f5f5' : col;
-      const ll = pts.map(q => [q[1], q[2]]); all.push(...ll);
-      L.polyline(ll, {color: '#000', weight: 5, opacity: .45, interactive: false}).addTo(histLayer);
-      L.polyline(ll, {color: line, weight: 2.5, opacity: .95}).addTo(histLayer).bindTooltip(`${h.n}: ${hm(pts[0][0])} → ${hm(pts[pts.length - 1][0])}`);
-      pts.forEach((q, i) => { if (i && i < pts.length - 1) L.circleMarker([q[1], q[2]], {radius: 2, color: line, weight: 1, fillOpacity: 1, interactive: false}).addTo(histLayer); });
-      L.circleMarker(ll[0], {radius: 4, color: '#fff', weight: 1.5, fillColor: line, fillOpacity: 1}).addTo(histLayer).bindTooltip(hm(pts[0][0]), {permanent: true, direction: 'left', className: 'tlbl'});
-      const z = pts[pts.length - 1], y = pts[pts.length - 2];
-      const ang = y ? brg(y[1], y[2], z[1], z[2]) : 0;
-      L.marker([z[1], z[2]], {icon: L.divIcon({className: '', html: `<div style="transform:rotate(${ang}deg);color:${line};font-size:18px;line-height:18px;text-shadow:0 0 3px #000">▲</div>`, iconSize: [18, 18], iconAnchor: [9, 9]})})
-        .addTo(histLayer).bindTooltip(`${h.n} · ${hm(z[0])}`, {permanent: true, direction: 'right', className: 'tlbl'}); }
-    $('hT').textContent = upto < to ? hm(upto) : `${e.ids.length} маршрутів`; };
-  draw(to);
-  if (all.length) histMap.fitBounds(L.latLngBounds(all).pad(.1)); else histMap.setView([cfg.lat ?? 49, cfg.lon ?? 31.5], 8);
-  $('hPlay').onclick = () => { clearTimeout(histPlay); let t = from; const step = (to - from) / 240;
-    const go = () => { t += step; draw(t); if (t < to) histPlay = setTimeout(go, 70); }; go(); };
+  const M = histMap = L.map('hMap', {zoomControl: false, attributionControl: false, zoomAnimation: false, fadeAnimation: false, inertia: false, zoomSnap: .1, minZoom: 4}); $('hMap').style.background = '#141617';
+  const cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:450;pointer-events:none'; $('hMap').appendChild(cv);
+  const hm = ms => new Date(ms).toLocaleTimeString('uk-UA', {hour: '2-digit', minute: '2-digit'}), from = e.a - 15 * 60e3, to = e.b;
+  const every = e.ids.map(id => { const h = HIST[id]; if (!h) return null; const p = h.p.filter(q => q[0] >= from && q[0] <= to); return p.length ? {h, k: rtKind(h), p, s: rtSmooth(p)} : null; }).filter(Boolean);
+  let routes = [], booms = [], upto = to, land = null, landKey = '', pick = null;
+  const tall = () => cv.clientWidth < 600, kindsOf = () => Object.keys(RT_KINDS).map(k => [k, routes.filter(r => r.k === k).length]).filter(k => k[1]);   // narrow screen: the legend goes under the title
+  const choose = () => { const near = cfg.histNear && cfg.lat != null && every.length > 1, km = Math.max(150, cfg.radius * 2);
+    routes = near ? every.filter(r => r.p.some(q => dist(cfg.lat, cfg.lon, q[1], q[2]) <= km)) : every;
+    booms = HBOOM.filter(b => b[0] >= from && b[0] <= to + 20*60e3 && (e.ids.length > 1 ? !near || dist(cfg.lat, cfg.lon, b[1], b[2]) <= km : routes.some(r => r.p.some(q => Math.abs(q[0] - b[0]) < 20*60e3 && dist(q[1], q[2], b[1], b[2]) < 30))));
+    if ($('hNear')) $('hNear').textContent = near ? '📍 Біля мене' : '🇺🇦 Усі'; const all = routes.flatMap(r => r.p.map(q => [q[1], q[2]])).concat(booms.map(b => [b[1], b[2]])); pick = null;
+    if (all.length) M.fitBounds(L.latLngBounds(all).pad(.04), {maxZoom: 11, animate: false, paddingTopLeft: [14, tall() ? 60 + kindsOf().length*21 : 50], paddingBottomRight: [14, 14]}); else M.setView([cfg.lat ?? 49, cfg.lon ?? 31.5], 6, {animate: false}); };
+  const draw = () => {
+    const W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(3, window.devicePixelRatio || 1); if (!W || !H || histMap !== M) return;
+    if (cv.width !== Math.round(W*dpr) || cv.height !== Math.round(H*dpr)) { cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); landKey = ''; }
+    const g = cv.getContext('2d'), P = (la, lo) => { const q = M.latLngToContainerPoint([la, lo]); return [q.x, q.y]; }, o = P(49, 31), key = [o, M.getZoom(), !!AREAS.oblasts, PLACES.length, cfg.hidePlaces].join();
+    if (key !== landKey) { landKey = key; land = document.createElement('canvas'); land.width = cv.width; land.height = cv.height; const lg = land.getContext('2d'); lg.scale(dpr, dpr); rtLand(lg, W, H, P, M.getZoom()); }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(land, 0, 0); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineCap = g.lineJoin = 'round';
+    const few = routes.length <= 8, ends = [], q = Math.max(.6, Math.min(1, (M.getZoom() - 3.4) / 2.8));   // small map: thin lines, small marks
+    for (const r of routes) { const s = upto >= to ? r.s : r.s.filter(q => q[0] <= upto); r.x = null; if (!s.length) continue;
+      const xy = r.x = s.map(q => P(q[1], q[2])), col = RT_KINDS[r.k][0], rocket = RT_KINDS[r.k][2] === 'missile', dim = pick && pick !== r;
+      const line = (c, w) => { g.beginPath(); xy.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q[0], q[1])); g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
+      g.globalAlpha = dim ? .25 : 1; line('rgba(8,10,11,.75)', (rocket ? 6 : 4.6)*q); line(col, (rocket ? 3.8 : pick === r ? 3.6 : 2.4)*q); if (rocket) line('rgba(10,12,13,.8)', 1.1*q);
+      const far = (a, d) => { let q = xy[a]; for (let i = a; i >= 0 && i < xy.length; i += d) { q = xy[i]; if (Math.hypot(q[0] - xy[a][0], q[1] - xy[a][1]) > 9) break; } return q; }, z = xy.length - 1, f = far(0, 1), b = far(z, -1);
+      ends.push([r, xy[0], Math.atan2(f[0] - xy[0][0], xy[0][1] - f[1]), xy[z], Math.atan2(xy[z][0] - b[0], b[1] - xy[z][1]), dim]); }
+    for (const [r, a, h0, z, h1, dim] of ends) { g.globalAlpha = dim ? .25 : 1; const flying = upto < to && r.s[r.s.length - 1][0] > upto;
+      if (r.x.length > 1 && !flying) { g.save(); g.translate(...z); g.rotate(h1); g.scale(q, q); g.beginPath(); g.moveTo(0, -7); g.lineTo(5, 4); g.lineTo(-5, 4); g.closePath(); g.lineWidth = 2; g.strokeStyle = '#0b0c0d'; g.stroke(); g.fillStyle = RT_KINDS[r.k][0]; g.fill(); g.restore(); }
+      rtShape(g, ...a, h0, r.k, 9*q); if (flying && r.x.length > 1) rtShape(g, ...z, h1, r.k, 10*q);
+      if (few || pick === r) { g.textAlign = 'left'; otx(g, hm(r.p[0][0]), Math.min(W - 36, a[0] + 11), a[1] - 7, '#fff', 11); if (r.x.length > 1) otx(g, `${flying ? '' : r.h.n + ' · '}${hm(Math.min(upto, r.p[r.p.length - 1][0]))}`, z[0] + 11, z[1] + 14, '#fff', 11); } }
+    g.globalAlpha = 1; for (const b of booms) if (b[0] <= upto || upto >= to) rtBurst(g, ...P(b[1], b[2]), 13*q);
+    if (cfg.lat != null) { const [x, y] = P(cfg.lat, cfg.lon); g.beginPath(); g.arc(x, y, 5, 0, 7); g.fillStyle = '#1e88e5'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); }
+    g.textAlign = 'left'; const ts = Math.min(19, W / 23); otx(g, 'МАРШРУТИ БПЛА ТА РАКЕТ', 10, 24, '#f2f4f5', ts); otx(g, `${rtDates(routes.length ? Math.min(...routes.map(r => r.p[0][0])) : e.a, to)} · ${routes.length} на мапі`, 10, 24 + ts, '#c8cdd0', ts * .68);
+    const kinds = kindsOf(), rows = kinds.length + (booms.length ? 1 : 0); let y = tall() ? 50 + ts : H - 12 - rows*21 + 21;
+    if (rows && !tall()) { g.fillStyle = 'rgba(20,22,23,.72)'; g.fillRect(4, y - 19, Math.min(W - 8, 262), H - y + 15); }
+    for (const [k, n] of kinds) { rtShape(g, 18, y - 4, .8, k, 7); otx(g, `${RT_KINDS[k][1]}: ${n}`, 34, y, RT_KINDS[k][0], 12); y += 21; }
+    if (booms.length) { rtBurst(g, 18, y - 4, 9); otx(g, `Вибухи за даними каналів: ${booms.length}`, 34, y, '#ffb35c', 12); }
+    $('hT').textContent = upto < to ? hm(upto) : ''; };
+  M.on('move zoom resize viewreset', draw);
+  M.on('click', ev => { let best = 24; pick = null; for (const r of routes) for (const q of r.x || []) { const d = Math.hypot(q[0] - ev.containerPoint.x, q[1] - ev.containerPoint.y); if (d < best) { best = d; pick = r; } } draw(); });
+  if ($('hNear')) $('hNear').onclick = () => { cfg.histNear = !cfg.histNear; save(); choose(); draw(); };
+  choose(); draw(); setTimeout(draw, 1200);   // borders and names may still be loading
+  $('hPlay').onclick = () => { clearTimeout(histPlay); if (upto < to) { upto = to; $('hPlay').textContent = '▶ Як летіли'; return draw(); }
+    upto = Math.min(to, routes.length ? Math.min(...routes.map(r => r.p[0][0])) : from); const step = (to - upto) / 240; $('hPlay').textContent = '⏹ Стоп';
+    const go = () => { if (histMap !== M) return; upto = Math.min(to, upto + step); draw(); if (upto < to) histPlay = setTimeout(go, 70); else $('hPlay').textContent = '▶ Як летіли'; }; go(); };
 }
 
 // ---------- targets+: smooth motion, forecast, groups, card, vanished, type filter, risk, heat map, corridors, follow ----------
@@ -2360,7 +2420,7 @@ let FX = [];   // {k:'boom'|'gone', lat, lon, t0, t, label}
 const LOST = new Map(), boomSeen = new Set(), BOOM_MS = 2600, GONE_MS = 4500;
 function boomCheck(){   // a new report about explosions: one big burst
   for (const k of tgTargets()) { if (k.kind !== 'explosion' || boomSeen.has(k.id)) continue;
-    boomSeen.add(k.id); if (Date.now() - k.ts < 600e3) FX.push({k: 'boom', lat: k.lat, lon: k.lon, t0: Date.now()}); }
+    boomSeen.add(k.id); histBoom(k); if (Date.now() - k.ts < 600e3) FX.push({k: 'boom', lat: k.lat, lon: k.lon, t0: Date.now()}); }
   FX = FX.filter(f => Date.now() - f.t0 < GONE_MS);
 }
 function drawBoom(g, x, y, p, R){   // p 0..1
@@ -2405,7 +2465,7 @@ function fxDemo(){
 function tgGoneCheck(list){
   const now = Date.now(), ids = new Set(list.map(t => t.id));
   for (const t of list) LOST.delete(t.id);
-  if (goneLast) for (const t of goneLast) if (!ids.has(t.id) && (cfg.lat == null || t.d <= cfg.histKm)) LOST.set(t.id, {t, miss: 0});
+  if (goneLast) for (const t of goneLast) if (!ids.has(t.id) && (cfg.lat == null || t.d <= 150)) LOST.set(t.id, {t, miss: 0});
   for (const [id, L] of LOST) { if (++L.miss < 3) continue;   // one hiccup in the data is not a disappearance: the mark blinks first
     const t = L.t; LOST.delete(id);
     GONE.push({lat: t.lat, lon: t.lon, n: tname(t), ts: now}); FX.push({k: 'gone', lat: t.lat, lon: t.lon, t0: now, t});
@@ -2437,7 +2497,7 @@ function tgCardExtra(t){
 }
 function tgCorridors(){   // how many recorded targets entered from each direction
   const c = {}; if (cfg.lat == null) return c;
-  for (const id in HIST) { const p = HIST[id].p; if (p.length < 2) continue; const k = dirName(brg(cfg.lat, cfg.lon, p[0][1], p[0][2])); c[k] = (c[k] || 0) + 1; }
+  for (const id in HIST) { const p = HIST[id].p; if (p.length < 2 || !p.some(q => dist(cfg.lat, cfg.lon, q[1], q[2]) <= 150)) continue; const k = dirName(brg(cfg.lat, cfg.lon, p[0][1], p[0][2])); c[k] = (c[k] || 0) + 1; }
   return c;
 }
 const showTipBase = showTip;
@@ -2626,7 +2686,7 @@ function settingsUI(){
   ${chk('tgRisk','Показувати ризик пройти через вашу зону')}
   <h3>🕘 Історія</h3>
   ${chk('histOn','Записувати маршрути цілей для вкладки «Історія»')}
-  ${num('histKm','… цілі ближче, км',50,1000,50)}
+  ${num('histKm','… цілі ближче, км (1500 = уся Україна)',50,1500,50)}
   ${num('histDays','… зберігати, днів',1,14,1)}
   ${chk('firstAidBtn','🩹 Кнопка «Перша допомога» на головному екрані')}
   ${chk('weekAuto','📅 Щонеділі о 19:00 показувати звіт за тиждень')}
