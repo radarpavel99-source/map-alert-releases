@@ -152,7 +152,7 @@ const TYPICAL_KMH = {jet:500, uav:170, fpv:90, missile:800, cruise:800, ballisti
 const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   radarRange:2, rings:'5,10,15,20,25,30', ringStep:10, sweep:'dashed', labels:true, bg:'dark', names:true, courseKm:30,
   mapStyle:'dark', mapRange:3,
-  role:'', shot:false, atc:'0', friendAlarm:true, shelterTell:true, shelterMin:0, hidePlaces:false, micSens:'1', privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
+  role:'', shot:false, atc:'0', friendAlarm:true, shelterTell:true, shelterMin:0, hidePlaces:false, micSens:'1', privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, clearSum:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
   quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:true, ovMode:'near', overlayKm:50, ovRadar:true, ovRadarKm:15, ovRadarSize:95, mapAll:true, zoneRadar:true, radarCounts:true, hourly:true, records:true, oblastBorders:true, oblastNames:true, raionCount:true, threatSector:true, fastNear:true, fastKm:30, noDup:true, autoDim:false, radarBright:100, trip:false, tripKm:20, groups:true, whereTo:true, turnAlert:true, pauseUntil:0, citySwipe:true, dirVib:false, voiceBtn:true, evLog:true, overlayAlpha:95,
   redNight:false, simpleMode:false, radarScan:true, radarFont:'12', tgSmooth:true, tgForecast:true, tgGroups:true, tgCard:true, tgGone:true, fx:true, tgRisk:true, mapType:'all', histOn:true, histKm:1500, histNear:false, histDays:7, firstAidBtn:true, weekAuto:true, walkTimes:true, voiceByType:false, routeOn:false, routeTo:0, routeKm:10, nightCompare:true, replay:true, watchVib:false, cmpBatt:true, cmpBattPct:20, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
   places:[], sounds:{ballistic:'siren',missile:'siren',uav:'beep',near:'siren',clear:'chime'}, vibTypes:true, batterySaver:true, batteryPct:15, shelterSince:0,
@@ -319,8 +319,9 @@ async function pollAlerts(){
     friendsAlarm();
     if (cfg.lat != null && AREAS.raions) { const on = !!areaAt(cfg.lat, cfg.lon).level;   // remember when the alert at my place began
       const me = areaAt(cfg.lat, cfg.lon); cfg.myRaion = me.rkey || ''; cfg.myOblast = me.okey || '';   // the background service checks these keys
-      if (on && !cfg.alertOn) { cfg.alertStart = Date.now(); }
-      if (!on && cfg.alertOn && cfg.alertStart) alertLogAdd(cfg.alertStart, Date.now());
+      if (on && !cfg.alertOn) { const s = AREAS.list.filter(x => x.key === (x.kind === 'r' ? cfg.myRaion : cfg.myOblast)).map(x => Date.parse(x.since)).filter(x => x > Date.now() - 48*3600e3 && x <= Date.now()); cfg.alertStart = s.length ? Math.min(...s) : Date.now(); }   // the real beginning, even if the program was opened later
+      if (!on && cfg.alertOn && cfg.alertStart) { histMerge(); if (!histNativeEps.some(n => n.a < Date.now() && n.b > cfg.alertStart)) alertLogAdd(cfg.alertStart, Date.now()); }   // the background service knows the end better
+      if (!on && cfg.alertOn) setTimeout(clearSummary, 1500);
       if (!on && cfg.alertOn && cfg.allClear) {   // all clear
         const sh = cfg.shelterSince ? `\n🛡 Можна виходити з укриття (ви там ${fmtHMS(Date.now() - cfg.shelterSince)})` : '';
         banner('✅ ВІДБІЙ ТРИВОГИ\n' + (mil() ? '' : me.raion || myName()) + sh, '#1f6b3a'); notify('Відбій тривоги', (mil() ? '' : me.raion || myName()) + sh); signal('clear');
@@ -2329,32 +2330,63 @@ let HBOOM = []; try { HBOOM = JSON.parse(localStorage.getItem('histBoom') || '[]
 function histBoom(k){   // explosions reported by the channels are kept for the map of the routes
   if (!cfg.histOn || HBOOM.some(b => Math.abs(b[0] - k.ts) < 600e3 && dist(b[1], b[2], k.lat, k.lon) < 3)) return;
   HBOOM.push([k.ts, k.lat, k.lon]); HBOOM = HBOOM.filter(b => b[0] > Date.now() - cfg.histDays*864e5).slice(-1000); try { localStorage.setItem('histBoom', JSON.stringify(HBOOM)); } catch(e) {} }
+function photoShow(c, name){   // the ready picture: save or send
+  const url = c.toDataURL('image/png'), B = document.createElement('div'); B.id = 'photoBox'; B.style.cssText = 'position:fixed;inset:0;z-index:3550;background:rgba(0,0,0,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px;color:#eafff0;text-align:center';
+  B.innerHTML = `<img src="${url}" style="max-width:100%;max-height:68vh;border-radius:8px"><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn" id="phS">💾 Зберегти</button><button class="btn" id="phT">📤 Надіслати</button><button class="btn alt" id="phX">Закрити</button></div><div class="note">Вашого місця на картинці немає.</div>`;
+  document.body.appendChild(B); $('phX').onclick = () => B.remove(); const b64 = url.split(',')[1], file = name + '.png';
+  const F = () => new File([Uint8Array.from(atob(b64), x => x.charCodeAt(0))], file, {type: 'image/png'}), load = () => { const a = document.createElement('a'); a.href = url; a.download = file; a.click(); };
+  const send = () => { if (NATIVE && NATIVE.sharePhoto) return NATIVE.sharePhoto(file, b64, false); const f = F(); if (navigator.canShare && navigator.canShare({files: [f]})) navigator.share({files: [f]}).catch(() => {}); else load(); };
+  $('phT').onclick = send; $('phS').onclick = () => NATIVE && NATIVE.sharePhoto ? NATIVE.sharePhoto(file, b64, true) : /iPhone|iPad/.test(navigator.userAgent) ? send() : load();   // on iPhone "Save Image" is in the share menu
+}
+// ---------- summary after the all clear ----------
+function segDist(la, lo, p, q){   // km from a point to the part of the way between two records
+  const kx = 111.32 * Math.cos(la*D2R), ax = (p[2]-lo)*kx, ay = (p[1]-la)*110.57, bx = (q[2]-lo)*kx, by = (q[1]-la)*110.57, dx = bx-ax, dy = by-ay, l = dx*dx + dy*dy, t = l ? Math.max(0, Math.min(1, -(ax*dx + ay*dy)/l)) : 0;
+  return Math.hypot(ax + t*dx, ay + t*dy); }
+function epSum(e){
+  const r = {n: 0, near: 0, min: null, name: '', kinds: {}, booms: HBOOM.filter(b => b[0] >= e.a - 900e3 && b[0] <= e.b + 1200e3).length};
+  for (const id in HIST) { const h = HIST[id], p = h.p.filter(q => q[0] >= e.a - 900e3 && q[0] <= e.b); if (!p.length) continue;   // the same period as on the map
+    r.n++; const k = rtKind(h); r.kinds[k] = (r.kinds[k] || 0) + 1; if (cfg.lat == null) continue;
+    let d = 1e9; p.forEach((q, i) => d = Math.min(d, i && q[0] - p[i-1][0] < 900e3 ? segDist(cfg.lat, cfg.lon, p[i-1], q) : dist(cfg.lat, cfg.lon, q[1], q[2])));
+    if (d <= cfg.radius) r.near++; if (r.min == null || d < r.min) { r.min = d; r.name = h.n; } }
+  return r; }
+const sumKm = d => d < 1 ? 'менше 1 км' : '≈' + Math.round(d) + ' км';
+function clearSheet(e){
+  const s = epSum(e), hm = ms => new Date(ms).toLocaleTimeString('uk-UA', {hour: '2-digit', minute: '2-digit'});
+  sheet('✅ Підсумок тривоги', `<div class="card" style="font-size:18px;line-height:1.7">⏱ Тривала <b>${fmtDur(e.b - e.a)}</b> (${hm(e.a)}–${hm(e.b)})<br>
+    🎯 Цілей по Україні: <b>${s.n}</b><br>📍 Біля вас (до ${cfg.radius} км): <b>${s.near || 'не було'}</b>${s.min != null ? `<br>📏 Найближча: <b>${sumKm(s.min)}</b> · ${esc(s.name)}` : ''}${s.booms ? `<br>💥 Вибухів за даними каналів: <b>${s.booms}</b>` : ''}</div>
+    ${s.n ? `<div class="card">${Object.keys(RT_KINDS).filter(k => s.kinds[k]).map(k => `<div style="color:${RT_KINDS[k][0]}">● ${RT_KINDS[k][1]}: <b>${s.kinds[k]}</b></div>`).join('')}</div><div style="display:flex;gap:8px;margin:8px 10px"><button class="btn" id="csM">🗺 Показати мапу</button> <button class="btn" id="csP">📷 Фото мапи</button></div>` : ''}
+    <div class="note">Пораховано за записом на цьому пристрої: що було, поки програма не працювала, сюди не потрапило.</div>`);
+  const open = () => { $('sheet').style.display = 'none'; show('histView'); histShow(e); };
+  if ($('csM')) { $('csM').onclick = open; $('csP').onclick = () => { open(); $('hPhoto').click(); }; }
+}
+function clearSummary(){ if (!cfg.clearSum || !cfg.histOn) return; const e = histEpisodes().find(x => !x.day && !x.now); if (e && Date.now() - e.b < 12*3600e3) clearSheet(e); }
 function histShow(e){
   const V = $('histView'); clearTimeout(histPlay);
   V.innerHTML = `<div style="position:absolute;inset:0;display:flex;flex-direction:column">
     <div style="display:flex;gap:6px;padding:6px;align-items:center;background:#141617;flex-wrap:wrap"><button class="btn alt" id="hBack">← Назад</button>
-      <button class="btn" id="hPlay">▶ Як летіли</button>${e.ids.length > 1 ? '<button class="btn alt" id="hNear"></button>' : ''}<span id="hT" style="margin-left:auto;font-weight:700"></span></div>
+      <button class="btn" id="hPlay">▶ Як летіли</button>${e.ids.length > 1 ? '<button class="btn alt" id="hNear"></button>' : ''}<button class="btn alt" id="hPhoto">📷 Фото</button><span id="hT" style="margin-left:auto;font-weight:700"></span></div>
     <div id="hMap" style="flex:1;position:relative"></div></div>`;
   $('hBack').onclick = renderHistory;
   if (histMap) { histMap.remove(); histMap = null; }
   const M = histMap = L.map('hMap', {zoomControl: false, attributionControl: false, zoomAnimation: false, fadeAnimation: false, inertia: false, zoomSnap: .1, minZoom: 4}); $('hMap').style.background = '#141617';
-  const cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:450;pointer-events:none'; $('hMap').appendChild(cv);
+  const cvMap = document.createElement('canvas'); cvMap.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:450;pointer-events:none'; $('hMap').appendChild(cvMap);
   const hm = ms => new Date(ms).toLocaleTimeString('uk-UA', {hour: '2-digit', minute: '2-digit'}), from = e.a - 15 * 60e3, to = e.b;
   const every = e.ids.map(id => { const h = HIST[id]; if (!h) return null; const p = h.p.filter(q => q[0] >= from && q[0] <= to); return p.length ? {h, k: rtKind(h), p, s: rtSmooth(p)} : null; }).filter(Boolean);
   let routes = [], booms = [], upto = to, land = null, landKey = '', pick = null;
-  const tall = () => cv.clientWidth < 600, kindsOf = () => Object.keys(RT_KINDS).map(k => [k, routes.filter(r => r.k === k).length]).filter(k => k[1]);   // narrow screen: the legend goes under the title
+  const isTall = () => cvMap.clientWidth < 600, kindsOf = () => Object.keys(RT_KINDS).map(k => [k, routes.filter(r => r.k === k).length]).filter(k => k[1]);   // narrow screen: the legend goes under the title
   const choose = () => { const near = cfg.histNear && cfg.lat != null && every.length > 1, km = Math.max(150, cfg.radius * 2);
     routes = near ? every.filter(r => r.p.some(q => dist(cfg.lat, cfg.lon, q[1], q[2]) <= km)) : every;
     booms = HBOOM.filter(b => b[0] >= from && b[0] <= to + 20*60e3 && (e.ids.length > 1 ? !near || dist(cfg.lat, cfg.lon, b[1], b[2]) <= km : routes.some(r => r.p.some(q => Math.abs(q[0] - b[0]) < 20*60e3 && dist(q[1], q[2], b[1], b[2]) < 30))));
     if ($('hNear')) $('hNear').textContent = near ? '📍 Біля мене' : '🇺🇦 Усі'; const all = routes.flatMap(r => r.p.map(q => [q[1], q[2]])).concat(booms.map(b => [b[1], b[2]])); pick = null;
-    if (all.length) M.fitBounds(L.latLngBounds(all).pad(.04), {maxZoom: 11, animate: false, paddingTopLeft: [14, tall() ? 60 + kindsOf().length*21 : 50], paddingBottomRight: [14, 14]}); else M.setView([cfg.lat ?? 49, cfg.lon ?? 31.5], 6, {animate: false}); };
-  const draw = () => {
-    const W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(3, window.devicePixelRatio || 1); if (!W || !H || histMap !== M) return;
+    if (all.length) M.fitBounds(L.latLngBounds(all).pad(.04), {maxZoom: 11, animate: false, paddingTopLeft: [14, isTall() ? 60 + kindsOf().length*21 : 50], paddingBottomRight: [14, 14]}); else M.setView([cfg.lat ?? 49, cfg.lon ?? 31.5], 6, {animate: false}); };
+  const draw = () => paint();
+  const paint = shot => {   // shot = {cv, W, H, P, z}: a picture to share, without my place
+    const cv = shot ? shot.cv : cvMap, W = shot ? shot.W : cv.clientWidth, H = shot ? shot.H : cv.clientHeight, dpr = shot ? 1.5 : Math.min(3, window.devicePixelRatio || 1), tall = () => !shot && isTall(); if (!W || !H || histMap !== M) return;
     if (cv.width !== Math.round(W*dpr) || cv.height !== Math.round(H*dpr)) { cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); landKey = ''; }
-    const g = cv.getContext('2d'), P = (la, lo) => { const q = M.latLngToContainerPoint([la, lo]); return [q.x, q.y]; }, o = P(49, 31), key = [o, M.getZoom(), !!AREAS.oblasts, PLACES.length, cfg.hidePlaces].join();
-    if (key !== landKey) { landKey = key; land = document.createElement('canvas'); land.width = cv.width; land.height = cv.height; const lg = land.getContext('2d'); lg.scale(dpr, dpr); rtLand(lg, W, H, P, M.getZoom()); }
+    const g = cv.getContext('2d'), P = shot ? shot.P : (la, lo) => { const q = M.latLngToContainerPoint([la, lo]); return [q.x, q.y]; }, zoom = shot ? shot.z : M.getZoom(), o = P(49, 31), key = [!!shot, o, zoom, !!AREAS.oblasts, PLACES.length, cfg.hidePlaces].join();
+    if (key !== landKey) { landKey = key; land = document.createElement('canvas'); land.width = cv.width; land.height = cv.height; const lg = land.getContext('2d'); lg.scale(dpr, dpr); rtLand(lg, W, H, P, zoom); }
     g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(land, 0, 0); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineCap = g.lineJoin = 'round';
-    const few = routes.length <= 8, ends = [], q = Math.max(.6, Math.min(1, (M.getZoom() - 3.4) / 2.8));   // small map: thin lines, small marks
+    const few = routes.length <= 8, ends = [], q = Math.max(.6, Math.min(1, (zoom - 3.4) / 2.8));   // small map: thin lines, small marks
     for (const r of routes) { const s = upto >= to ? r.s : r.s.filter(q => q[0] <= upto); r.x = null; if (!s.length) continue;
       const xy = r.x = s.map(q => P(q[1], q[2])), col = RT_KINDS[r.k][0], rocket = RT_KINDS[r.k][2] === 'missile', dim = pick && pick !== r;
       const line = (c, w) => { g.beginPath(); xy.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q[0], q[1])); g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
@@ -2366,15 +2398,22 @@ function histShow(e){
       rtShape(g, ...a, h0, r.k, 9*q); if (flying && r.x.length > 1) rtShape(g, ...z, h1, r.k, 10*q);
       if (few || pick === r) { g.textAlign = 'left'; otx(g, hm(r.p[0][0]), Math.min(W - 36, a[0] + 11), a[1] - 7, '#fff', 11); if (r.x.length > 1) otx(g, `${flying ? '' : r.h.n + ' · '}${hm(Math.min(upto, r.p[r.p.length - 1][0]))}`, z[0] + 11, z[1] + 14, '#fff', 11); } }
     g.globalAlpha = 1; for (const b of booms) if (b[0] <= upto || upto >= to) rtBurst(g, ...P(b[1], b[2]), 13*q);
-    if (cfg.lat != null) { const [x, y] = P(cfg.lat, cfg.lon); g.beginPath(); g.arc(x, y, 5, 0, 7); g.fillStyle = '#1e88e5'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); }
+    if (cfg.lat != null && !shot) { const [x, y] = P(cfg.lat, cfg.lon); g.beginPath(); g.arc(x, y, 5, 0, 7); g.fillStyle = '#1e88e5'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); }
     g.textAlign = 'left'; const ts = Math.min(19, W / 23); otx(g, 'МАРШРУТИ БПЛА ТА РАКЕТ', 10, 24, '#f2f4f5', ts); otx(g, `${rtDates(routes.length ? Math.min(...routes.map(r => r.p[0][0])) : e.a, to)} · ${routes.length} на мапі`, 10, 24 + ts, '#c8cdd0', ts * .68);
     const kinds = kindsOf(), rows = kinds.length + (booms.length ? 1 : 0); let y = tall() ? 50 + ts : H - 12 - rows*21 + 21;
     if (rows && !tall()) { g.fillStyle = 'rgba(20,22,23,.72)'; g.fillRect(4, y - 19, Math.min(W - 8, 262), H - y + 15); }
     for (const [k, n] of kinds) { rtShape(g, 18, y - 4, .8, k, 7); otx(g, `${RT_KINDS[k][1]}: ${n}`, 34, y, RT_KINDS[k][0], 12); y += 21; }
     if (booms.length) { rtBurst(g, 18, y - 4, 9); otx(g, `Вибухи за даними каналів: ${booms.length}`, 34, y, '#ffb35c', 12); }
-    $('hT').textContent = upto < to ? hm(upto) : ''; };
+    if (shot) { g.textAlign = 'right'; otx(g, 'Map Alert · дані: neptun.in.ua', W - 12, H - 12, '#aab1b5', 13); g.textAlign = 'left'; } else $('hT').textContent = upto < to ? hm(upto) : ''; };
   M.on('move zoom resize viewreset', draw);
   M.on('click', ev => { let best = 24; pick = null; for (const r of routes) for (const q of r.x || []) { const d = Math.hypot(q[0] - ev.containerPoint.x, q[1] - ev.containerPoint.y); if (d < best) { best = d; pick = r; } } draw(); });
+  $('hPhoto').onclick = () => {   // always the whole country (or the whole way of one target): the frame must not hint where I am
+    clearTimeout(histPlay); $('hPlay').textContent = '▶ Як летіли'; const was = [routes, booms, pick]; upto = to; pick = null;
+    if (e.ids.length > 1) { routes = every; booms = HBOOM.filter(b => b[0] >= from && b[0] <= to + 20*60e3); }
+    const pts = routes.flatMap(r => r.p.map(q => [q[1], q[2]])).concat(e.ids.length > 1 ? [[52.4, 31], [44.3, 34], [48.4, 22.1], [49.3, 40.2]] : []), W = 1200, H = 900, my = la => Math.log(Math.tan(Math.PI/4 + la*D2R/2));
+    if (!pts.length) return; const X = pts.map(q => q[1]*D2R), Y = pts.map(q => my(q[0])), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y);
+    const k = Math.min((W - 80) / Math.max(.004, x1 - x0), (H - 130) / Math.max(.004, y1 - y0)), P = (la, lo) => [W/2 + (lo*D2R - (x0 + x1)/2)*k, H/2 + 25 - (my(la) - (y0 + y1)/2)*k], c = document.createElement('canvas');
+    paint({cv: c, W, H, P, z: Math.log2(k*2*Math.PI/256)}); [routes, booms, pick] = was; draw(); photoShow(c, 'Mapa-' + new Date(to).toLocaleDateString('sv')); };
   if ($('hNear')) $('hNear').onclick = () => { cfg.histNear = !cfg.histNear; save(); choose(); draw(); };
   choose(); draw(); setTimeout(draw, 1200);   // borders and names may still be loading
   $('hPlay').onclick = () => { clearTimeout(histPlay); if (upto < to) { upto = to; $('hPlay').textContent = '▶ Як летіли'; return draw(); }
@@ -2628,6 +2667,7 @@ function settingsUI(){
   ${num('nightTo','Ніч до (година)',0,23)}
   ${num('nightKm','Вночі попереджати ближче, км',1,100)}
   ${chk('allClear','Сповіщати про відбій тривоги')}
+  ${chk('clearSum','Після відбою показати підсумок тривоги')}
   <h3>🔋 Економія батареї</h3>
   ${chk('batterySaver','При низькому заряді оновлювати раз на хвилину (попередження працюють)')}
   ${num('batteryPct','Низький заряд — нижче, %',5,50,5)}
