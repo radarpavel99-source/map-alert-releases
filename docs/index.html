@@ -37,7 +37,7 @@ nav button.on{color:#fff}
 #cv{width:100%;flex:1;min-height:0;touch-action:none}
 #table{font:700 13px sans-serif;color:#fff;padding:2px 10px 6px;max-height:124px;overflow:auto;flex:0 0 auto}
 #table .r{display:flex;gap:8px;align-items:center}#table .r i{flex:0 0 11px;height:11px;border-radius:50%;border:1.5px solid #fff}#table .r b{flex:1;overflow:hidden;text-overflow:ellipsis}#table .r u{text-decoration:none;text-align:right;min-width:52px}#table .r u:last-child{min-width:78px}
-/* radar tab: nothing floats over the radar, the panel, the timer and the table hold the same data */
+/* radar tab: nothing floats over the radar, the timer and the table hold the same data */
 body[data-v=radarView]:not(.monitor) #zoneLive{display:none!important}
 body:not(.monitor) #radarView #cdn{position:static;margin:6px 10px 0;padding:3px 12px;font-size:20px;box-shadow:none}
 body:not(.monitor) #radarView #cdn small{display:inline;font-size:13px;margin-left:8px}
@@ -698,7 +698,7 @@ function liveZone(t, l){
       <div style="font-size:1.15em">${head}</div>
       <div style="color:#fff;font-size:1.25em">${tname(t)}</div>
       <div style="color:#fff;font-size:1.4em"><b>${arrowTxt(brg(cfg.lat, cfg.lon, t.lat, t.lon))} ${t.d.toFixed(1)} км</b></div>
-      <div style="color:#fff;font-weight:400">${closingTxt(t)}${t.eta != null ? ' · підліт ' + fmtEta(t) : ''}${whereTxt(t)}</div></div></div>${boardRest(l)}`;
+      <div style="color:#fff;font-weight:400">${closingTxt(t)}${t.eta != null ? ' · підліт ' + fmtEta(t) : ''}${whereTxt(t)}${shelterVerdict(t) ? '<br>' + shelterVerdict(t).text : ''}</div></div></div>${boardRest(l)}`;
     const c = $('zlR').getContext('2d'), R0 = 124, C0 = 130, rng = Math.max(cfg.attentionKm * 1.5, t.d * 1.3);
     c.clearRect(0, 0, 260, 260); c.lineWidth = 3; c.strokeStyle = col; c.shadowColor = '#000'; c.shadowBlur = 4;
     c.beginPath(); c.arc(C0, C0, R0, 0, 7); c.stroke(); c.lineWidth = 1.5; c.strokeStyle = '#7CFC9A';
@@ -719,7 +719,7 @@ function liveZone(t, l){
   z.innerHTML = `<div style="font-size:1.15em">${['⚠ НАЙБЛИЖЧА', '🟠 ОСОБЛИВА УВАГА', '🔴 ЦІЛЬ ПОРУЧ — УКРИТТЯ!'][lvl]}</div>
     <div style="color:#fff">${tname(t)} — <b>${arrowTxt(brg(cfg.lat, cfg.lon, t.lat, t.lon))} ${t.d.toFixed(1)} км</b> · ${closingTxt(t)}</div>
     <div style="color:#fff;font-weight:400">${fmtSpeed(t)}${t.eta != null ? ' · підліт ' + fmtEta(t) : ''}</div>
-    <div style="color:#ddd;font-weight:400;font-size:.85em">${placeTxt(t.locality || t.region).replace(/[<>&]/g,'')}${shelterLine().replace(/\n/g,' ')}</div>${boardRest(l)}`;
+    <div style="color:#ddd;font-weight:400;font-size:.85em">${placeTxt(t.locality || t.region).replace(/[<>&]/g,'')}${shelterLine().replace(/\n/g,' ')}</div>${shelterVerdict(t) ? `<div style="color:#fff">${shelterVerdict(t).text}</div>` : ''}${boardRest(l)}`;
   z.onclick = () => { st.zoneHide = t.id; z.style.display = 'none'; };
 }
 
@@ -1248,17 +1248,10 @@ function drawMap(){
 }
 
 // ---------- list / header / panel ----------
-// the panel at the top is always about my own position, also while a friend's radar is open
+// the line above the radar only asks for a place; the nearest target is in the timer, in the table and on the radar itself
 function drawPanel(){
-  const rng = Math.max(cfg.radius * cfg.radarRange, 10), inr = st.all.filter(t => t.d <= rng), mine = st.focus ? '📍 ВАША ПОЗИЦІЯ · ' : '';
-  const p = $('panel');
-  if (cfg.lat == null) { p.className = 'clear'; p.textContent = 'Вкажіть місце в налаштуваннях'; }
-  else if (!inr.length) { p.className = 'clear'; p.textContent = `${mine}✅ У радіусі ${rng.toFixed(0)} км цілей немає`; }
-  else { const zlv = t => !cfg.zoneOn ? 0 : t.d <= cfg.nearKm ? 2 : t.d <= cfg.attentionKm ? 1 : 0;
-    const t = inr.slice().sort((a,b) => (zlv(b) - zlv(a)) || ((a.eta ?? 1e9) - (b.eta ?? 1e9)) || a.d - b.d)[0];
-    const zl = !cfg.zoneOn ? 0 : t.d <= cfg.nearKm ? 2 : t.d <= cfg.attentionKm ? 1 : 0;
-    p.className = t.d <= cfg.radius ? 'danger' : ''; p.style.background = zl === 2 ? '#c00000' : zl === 1 ? '#c06a00' : '';
-    p.innerHTML = `${mine}${['⚠ НАЙБЛИЖЧА','🟠 ОСОБЛИВА УВАГА','🔴 ЦІЛЬ ПОРУЧ'][zl]}: ${tname(t)}<br>${t.d.toFixed(0)} км · ${fmtSpeed(t)}<br>` + (t.eta != null ? `ПІДЛІТ ${fmtEta(t)} (о ${clock(t.eta)})` : fmtEta(t)) + (t.d <= cfg.radius && shelterVerdict(t) ? '<br>' + shelterVerdict(t).text : '') + (zl ? shelterLine().replace('\n','<br>') : ''); }
+  const p = $('panel'), no = cfg.lat == null;
+  p.style.display = no ? '' : 'none'; if (no) p.textContent = 'Вкажіть місце в налаштуваннях';
 }
 function renderAll(){ const r = withFocus(renderAllCore); drawPanel(); return r; }
 function renderAllCore(){
@@ -1817,7 +1810,7 @@ function countdownTick(){
   if (!t || t.eta > 60) { if (c) c.style.display = 'none'; return; }
   if (!c) { c = document.createElement('div'); c.id = 'cdn'; $('radarView').insertBefore(c, $('qt')); }
   const left = Math.max(0, t.eta * 60 - (Date.now() - (st.updated || Date.now())) / 1000), m = Math.floor(left / 60), s = Math.floor(left % 60);
-  c.style.display = 'block'; c.innerHTML = `⏱ <b>${m}:${String(s).padStart(2, '0')}</b><small>${esc(tname(t))} · ${t.d.toFixed(0)} км</small>`;
+  c.style.display = 'block'; c.innerHTML = `⏱ <b>${m}:${String(s).padStart(2, '0')}</b><small>${esc(tname(t))} · ${t.d.toFixed(0)} км</small>${shelterVerdict(t) ? `<small style="display:block">${shelterVerdict(t).text}</small>` : ''}`;
 }
 function repeatLast(){ unlockAudio(); const t = st.lastSay || 'Попереджень ще не було.'; NATIVE && NATIVE.sayNow ? NATIVE.sayNow(t) : speakNow(t); banner('🔁 ' + t, '#1e3a8a'); }
 const EN = {'Радар':'Radar','Карта':'Map','Цілі':'Targets','Друзі':'Friends','Налаштування':'Settings','📍 Місце':'📍 Place','📡 Радар':'📡 Radar','🔔 Сигнали':'🔔 Alerts',
