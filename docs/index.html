@@ -152,7 +152,7 @@ const TYPICAL_KMH = {jet:500, uav:170, fpv:90, missile:800, cruise:800, ballisti
 const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   radarRange:2, rings:'5,10,15,20,25,30', ringStep:10, sweep:'dashed', labels:true, bg:'dark', names:true, courseKm:30,
   mapStyle:'dark', mapRange:3,
-  role:'', shot:false, friendAlarm:true, shelterTell:true, shelterMin:0, hidePlaces:false, micSens:'1', privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
+  role:'', shot:false, atc:'0', friendAlarm:true, shelterTell:true, shelterMin:0, hidePlaces:false, micSens:'1', privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
   quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:true, ovMode:'near', overlayKm:50, ovRadar:true, ovRadarKm:15, ovRadarSize:95, mapAll:true, zoneRadar:true, radarCounts:true, hourly:true, records:true, oblastBorders:true, oblastNames:true, raionCount:true, threatSector:true, fastNear:true, fastKm:30, noDup:true, autoDim:false, radarBright:100, trip:false, tripKm:20, groups:true, whereTo:true, turnAlert:true, pauseUntil:0, citySwipe:true, dirVib:false, voiceBtn:true, evLog:true, overlayAlpha:95,
   redNight:false, simpleMode:false, radarScan:true, radarFont:'12', tgSmooth:true, tgForecast:true, tgGroups:true, tgCard:true, tgGone:true, fx:true, tgRisk:true, mapType:'all', histOn:true, histKm:150, histDays:7, firstAidBtn:true, weekAuto:true, walkTimes:true, voiceByType:false, routeOn:false, routeTo:0, routeKm:10, nightCompare:true, replay:true, watchVib:false, cmpBatt:true, cmpBattPct:20, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
   places:[], sounds:{ballistic:'siren',missile:'siren',uav:'beep',near:'siren',clear:'chime'}, vibTypes:true, batterySaver:true, batteryPct:15, shelterSince:0,
@@ -908,7 +908,8 @@ function drawRadarCore(){
   drawHeat(ctx, C, sc);
   drawBorders(ctx, C, R, rng); drawSector(ctx, C, R, rng);
   drawCounts(ctx, W, H);
-  drawTrails(ctx, C, sc);
+  const atc = +cfg.atc || 0, atcItems = [];
+  if (atc !== 4 && atc !== 6) drawTrails(ctx, C, sc);
   drawFx(ctx, (la, lo) => { const d = dist(cfg.lat, cfg.lon, la, lo), b = (brg(cfg.lat, cfg.lon, la, lo) - rot())*D2R; return d > rng ? null : [C[0]+Math.sin(b)*d*sc, C[1]-Math.cos(b)*d*sc]; });
   // targets
   spots = [];
@@ -919,18 +920,20 @@ function drawRadarCore(){
     spots.push([x,y,t.src || t]);
     if (scan && age < .35) { ctx.strokeStyle = `rgba(150,255,190,${1 - age / .35})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 9 + age * 45, 0, 7); ctx.stroke(); }
     const col = tcol(t), near = t.d <= cfg.radius, s = near ? 7 : 5;
-    if (t.heading != null) { const h = (t.heading - rot())*D2R, L = cfg.courseKm*sc; ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.setLineDash([5,4]);
+    if (t.heading != null && ![4, 6, 8].includes(atc)) { const h = (t.heading - rot())*D2R, L = cfg.courseKm*sc; ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.setLineDash([5,4]);
       ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+Math.sin(h)*L, y-Math.cos(h)*L); ctx.stroke(); ctx.setLineDash([]);
       if (cfg.cone && t.speed) { const k5 = Math.min(t.speed/12, cfg.radius/2)*sc, k10 = Math.min(t.speed/6, cfg.radius)*sc, w = 15*D2R;   // forecast: where it can be in 5 and 10 min
         ctx.fillStyle = col + '30'; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+Math.sin(h-w)*k10, y-Math.cos(h-w)*k10); ctx.lineTo(x+Math.sin(h+w)*k10, y-Math.cos(h+w)*k10); ctx.closePath(); ctx.fill();
         ctx.fillStyle = col; ctx.font = '9px sans-serif'; ctx.textAlign = 'center';
         for (const [k,lb] of [[k5,'5хв'],[k10,'10хв']]) { const px = x+Math.sin(h)*k, py = y-Math.cos(h)*k; ctx.beginPath(); ctx.arc(px,py,2,0,7); ctx.fill(); ctx.fillText(lb, px, py-4); } }
 }
-    ctx.globalAlpha = fade; drawTarget(ctx, x, y, t, s, scan && age < .1 ? '#ffffff' : col, (near || col === '#000000') ? '#fff' : null, near ? 2 : 1); ctx.globalAlpha = 1;
+    const draw = () => { ctx.globalAlpha = fade; drawTarget(ctx, x, y, t, s, scan && age < .1 ? '#ffffff' : col, (near || col === '#000000') ? '#fff' : null, near ? 2 : 1); ctx.globalAlpha = 1; };
+    if (atc) atcItems.push({t, x, y, draw}); else draw();
     if (st.sel === t.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x,y,s+5,0,7); ctx.stroke(); }
   }
   // short labels, nearest arrival first; a label that would cover another one is moved or left to the table below
-  if (cfg.labels) { const marks = spots.map(p => [p[0]-8, p[1]-8, p[0]+8, p[1]+8, p[2].id]), rk = t => t.d <= cfg.nearKm ? -1 : t.eta ?? 1e6 + t.d;
+  if (atc) { busy.push([C[0] - 13, C[1] - 13, C[0] + 13, C[1] + 13]); if (cfg.radarCounts) busy.push([0, 0, 95, 106], [W - 95, 0, W, 106], [W - 150, H - 22, W, H]); atcDraw(ctx, atc, atcItems, C, R, sc, W, H, FS, busy); }
+  else if (cfg.labels) { const marks = spots.map(p => [p[0]-8, p[1]-8, p[0]+8, p[1]+8, p[2].id]), rk = t => t.d <= cfg.nearKm ? -1 : t.eta ?? 1e6 + t.d;
     const byId = Object.fromEntries(shown.map(t => [t.id, t]));
     spots.slice().sort((p, q) => rk(p[2]) - rk(q[2])).forEach(([x, y, t0], i) => { const t = byId[t0.id] || t0, col = tcol(t), lc = col === '#000000' ? '#fff' : col === '#ff1f1f' ? '#ff9a9a' : col;
       const text = `${i ? '' : tname(t) + ' '}${t.d.toFixed(0)} км${t.eta != null ? ' · ' + fmtEta(t) : ''}`; ctx.font = `bold ${FS}px sans-serif`; const w = ctx.measureText(text).width + 4;
@@ -939,6 +942,64 @@ function drawRadarCore(){
         if (busy.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]) || marks.some(q => q[4] !== t.id && b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) continue;
         ctx.textAlign = 'left'; otx(ctx, text, bx+2, by+FS, lc, FS); busy.push(b); break; } }); }
   radarBusy = busy.concat(spots.map(p => [p[0]-9, p[1]-9, p[0]+9, p[1]+9]));
+}
+// ---------- air traffic control looks of the targets on the radar (cfg.atc 1..8, 0 = usual). The map under them stays ----------
+const ATC_NAMES = {0:'Звичайний',1:'1. Формуляр з виноскою',2:'2. Короткий: км і хвилини',3:'3. Рамки біля цілей',4:'4. Слід і вектор на 3 хв',5:'5. Акцент на найнебезпечнішій',6:'6. Старий зелений екран',7:'7. Підписи по краях',8:'8. Хвилини в колі'};
+const ATC_SHORT = {uav:['Ш','ШАХЕД'], jet:['Р','РЕАКТ.'], fpv:['Ф','FPV'], missile:['К','РАКЕТА'], cruise:['К','КРИЛАТА'], ballistic:['Б','БАЛІСТ.'], kab:['А','КАБ'], aircraft:['Л','ЛІТАК']}, atcSpot = {};
+const atcShort = t => ATC_SHORT[isJet(t) ? 'jet' : t.type] || ['Ц','ЦІЛЬ'];
+const atcCode = t => atcShort(t)[0] + '-' + (String(t.id).replace(/\D/g, '').slice(-3) || '0').padStart(3, '0');   // from the target's own number: the same on every device
+const atcMin = t => t.eta == null ? '' : t.eta < 120 ? Math.round(t.eta) + 'хв' : Math.round(t.eta / 60) + 'год';
+const atcCol = t => t.d <= cfg.nearKm || (t.eta != null && t.eta <= 5) ? '#ff6b6b' : t.eta != null && t.eta <= 10 ? '#ffb52e' : t.eta != null ? '#5dff95' : '#d5e6da';
+function atcDraw(c, n, items, C, R, sc, W, H, FS, busy){
+  const G = '#45ff7d', hit = (b, q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1], font = s => `bold ${s}px ${n === 6 ? 'monospace' : 'sans-serif'}`;
+  const marks = items.map(i => [i.x - 11, i.y - 11, i.x + 11, i.y + 11, i.t.id]), rk = t => t.d <= cfg.nearKm ? -1 : t.eta ?? 1e6 + t.d;
+  const list = items.slice().sort((a, b) => rk(a.t) - rk(b.t)), at = (i, km) => { const h = (i.t.heading - rot())*D2R; return [i.x + Math.sin(h)*km*sc, i.y - Math.cos(h)*km*sc]; };
+  c.save(); c.setLineDash([]);
+  const text = (s, x, y, col, size) => { c.textAlign = 'left'; c.lineJoin = 'round'; c.font = font(size); c.lineWidth = 3.5; c.strokeStyle = 'rgba(0,10,5,.92)'; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); };
+  const size = L => { let w = 0, h = 0; for (const l of L) { c.font = font(l[2]); w = Math.max(w, c.measureText(l[0]).width); h += l[2] + 3; } return [w + 8, h + 4]; };
+  const line = (i, b, col) => { const ex = Math.max(b[0], Math.min(i.x, b[2])), ey = Math.max(b[1], Math.min(i.y, b[3])), d = Math.hypot(ex - i.x, ey - i.y); if (d < 12) return;
+    c.strokeStyle = col; c.lineWidth = 1.5; c.beginPath(); c.moveTo(i.x + (ex - i.x)*10/d, i.y + (ey - i.y)*10/d); c.lineTo(ex, ey); c.stroke(); };
+  const write = (b, L) => { let y = b[1] + 2; for (const l of L) { y += l[2] + 1; text(l[0], b[0] + 4, y, l[1], l[2]); y += 2; } };
+  const label = (i, L, frame) => {   // the first free place around the target; the last one is tried first, so labels do not jump
+    L = L.filter(l => l[0]); if (!L.length) return true; const [w, h] = size(L), tries = [atcSpot[i.t.id], ...Array(24).keys()];
+    for (const k of tries) { if (k == null) continue; const D = [20, 40, 64][k >> 3], a = [45, 135, 315, 225, 90, 270, 0, 180][k % 8]*D2R, ux = Math.sin(a), uy = -Math.cos(a);
+      const x = i.x + ux*(D + w/2) - w/2, y = i.y + uy*(D + h/2) - h/2, b = [x, y, x + w, y + h];
+      if (x < 2 || y < 2 || x + w > W - 2 || y + h > H - 2 || busy.some(q => hit(b, q)) || marks.some(q => q[4] !== i.t.id && hit(b, q))) continue;
+      atcSpot[i.t.id] = k; busy.push(b); line(i, b, frame ? frame[1] : n === 6 ? G : atcCol(i.t));
+      if (frame) { c.fillStyle = frame[0]; c.strokeStyle = frame[1]; c.lineWidth = 2; c.beginPath(); c.rect(...b.slice(0, 2), w, h); c.fill(); c.stroke(); }
+      write(b, L); return true; }
+    return false; };
+  if (n === 4 || n === 6 || n === 8) for (const i of items) { const col = n === 6 ? G : atcCol(i.t);
+    if (n !== 8) { const p = ((TRACKS[i.t.id] || {}).pts || []), far = []; let last = [0, i.t.lat, i.t.lon];   // real past places only
+      for (let k = p.length - 1; k >= 0 && far.length < 5; k--) if (dist(last[1], last[2], p[k][1], p[k][2]) * sc >= 7) far.push(last = p[k]);
+      far.forEach((q, k) => { const d = dist(cfg.lat, cfg.lon, q[1], q[2])*sc, b = (brg(cfg.lat, cfg.lon, q[1], q[2]) - rot())*D2R; if (d > R) return;
+        c.globalAlpha = .85 - .15*k; c.fillStyle = n === 6 ? G : '#fff'; c.beginPath(); c.arc(C[0] + Math.sin(b)*d, C[1] - Math.cos(b)*d, 3 - .35*k, 0, 7); c.fill(); }); c.globalAlpha = 1; }
+    if (i.t.heading != null && i.t.speed) { const km = i.t.speed/20; c.strokeStyle = c.fillStyle = col; c.lineWidth = 2; c.beginPath(); c.moveTo(i.x, i.y); c.lineTo(...at(i, km)); c.stroke();
+      if (n === 4) for (const k of [1, 2, 3]) { c.beginPath(); c.arc(...at(i, km*k/3), 2.6, 0, 7); c.fill(); } } }
+  for (const i of items) {
+    if (n === 6) { c.fillStyle = '#010802'; c.strokeStyle = G; c.lineWidth = 2.5; c.fillRect(i.x - 7, i.y - 7, 14, 14); c.strokeRect(i.x - 7, i.y - 7, 14, 14); }
+    else if (n !== 8) i.draw(); }
+  if (n === 8) { const r = FS + 2; for (const i of list.slice().reverse()) { const col = atcCol(i.t); c.fillStyle = col; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(i.x, i.y, r, 0, 7); c.fill(); c.stroke();
+    c.fillStyle = '#04140a'; c.textAlign = 'center'; c.font = `bold ${FS + (i.t.eta < 99.5 ? 3 : -2)}px sans-serif`; c.fillText(i.t.eta == null ? '–' : i.t.eta < 120 ? Math.round(i.t.eta) : '2г+', i.x, i.y + FS*.42); }
+    marks.forEach(m => { m[0] -= 5; m[1] -= 5; m[2] += 5; m[3] += 5; }); }
+  if (cfg.labels) {
+    const km = t => t.d.toFixed(0) + 'км', used = new Set();
+    list.forEach((i, idx) => { const t = i.t, col = atcCol(t), nm = atcShort(t)[1], both = km(t) + (atcMin(t) ? ' ' + atcMin(t) : ''), brief = [[atcMin(t) || km(t), col, FS]];
+      let ok;
+      if (n === 1) ok = label(i, [[atcCode(t), col, FS], [nm, '#fff', FS - 1], [both, col, FS]]);
+      if (n === 2) ok = label(i, [[km(t), '#fff', FS + 1], [atcMin(t), col, FS + 1]]);
+      if (n === 3) ok = label(i, [[nm, col, FS], [both, '#fff', FS]], ['rgba(3,19,11,.9)', col]);
+      if (n === 4) ok = label(i, [[atcCode(t) + ' ' + atcMin(t), col, FS], [km(t) + (t.speed ? ' ' + Math.round(t.speed) : ''), '#fff', FS - 1]]);
+      if (n === 5) { if (idx) ok = label(i, brief); else { c.strokeStyle = '#ff5a5a'; c.lineWidth = 3; c.setLineDash([8, 5]); c.beginPath(); c.arc(i.x, i.y, 17, 0, 7); c.stroke(); c.setLineDash([]);
+        ok = label(i, [['⚠ ' + nm, '#fff', FS + 2], [km(t) + (t.speed ? ` ${Math.round(t.speed)}км/г` : ''), '#fff', FS], [atcMin(t), '#ffd23e', FS + 6]], ['rgba(74,8,8,.92)', '#ff5a5a']); } }
+      if (n === 6) { const p3 = v => String(Math.round(v)).padStart(3, '0'); ok = label(i, [[atcCode(t), G, FS], [`${p3(t.d)} ${t.speed ? p3(t.speed) : '---'} ${t.eta == null ? '--' : String(Math.round(t.eta)).padStart(2, '0')}`, G, FS]]); }
+      if (n === 7) { const L = [[atcCode(t) + ' ' + nm, col, FS], [both, '#fff', FS]], [w, h] = size(L), left = i.x < C[0], ys = [H - 26 - h, H - 32 - 2*h, 108, 114 + h];
+        const y = ys.filter(y => !used.has(left + ':' + y)).sort((p, q) => Math.abs(p + h/2 - i.y) - Math.abs(q + h/2 - i.y))[0]; ok = false;
+        if (y != null) { const x = left ? 3 : W - 3 - w, b = [x, y, x + w, y + h]; if (!marks.some(q => q[4] !== t.id && hit(b, q))) { used.add(left + ':' + y); busy.push(b); line(i, b, col); c.beginPath(); c.moveTo(x, y + h); c.lineTo(x + w, y + h); c.stroke(); write(b, L); ok = true; } } }
+      if (n === 8) ok = label(i, [[nm + ' ' + km(t), '#fff', FS - 1]]);
+      if (!ok && n !== 8 && n !== 6) label(i, brief); });   // too crowded: at least the minutes
+  }
+  c.restore();
 }
 const placeTxt = s => cfg.hidePlaces ? '' : s || '';   // «hide names»: towns are shown nowhere on the radar and in the lists
 function otx(c, text, x, y, col, size){   // bold text with a dark outline, readable on any background
@@ -2454,6 +2515,8 @@ function settingsUI(){
   <div class="note" style="color:#9fe8b0">🔒 <b>Режим приватності</b>: без карт з інтернету. Ваше місце, друзі й маршрути нікуди не передаються; програма лише завантажує загальний список цілей і тривог (без ваших координат). Назви населених пунктів вбудовані (GeoNames, CC BY 4.0).</div>
   ${chk('privacy','Режим приватності (без онлайн-карт)')}
   ${chk('radarScan','📡 Цілі оновлюються, коли проходить лінія (як справжній радар)')}
+  ${sel('atc','✈ Вигляд цілей (авіадиспетчерська)',ATC_NAMES)}
+  ${+cfg.atc ? '<div class="note">Колір: червоний — до 5 хв або зовсім близько, жовтий — до 10 хв, зелений — довше, білий — час невідомий. Карта, межі й назви лишаються.</div>' : ''}
   ${sel('radarFont','🔤 Шрифт на радарі',{10:'Дрібний',12:'Звичайний',14:'Великий',16:'Дуже великий'})}
   ${chk('degGrid','Градусна сітка (0–360°)')}
   ${chk('compass','Радар за компасом (верх = куди дивиться телефон)')}
