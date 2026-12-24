@@ -2358,7 +2358,7 @@ function histShow(e){
     for (const r of routes) { const s = upto >= to ? r.s : r.s.filter(q => q[0] <= upto); r.x = null; if (!s.length) continue;
       const xy = r.x = s.map(q => P(q[1], q[2])), col = RT_KINDS[r.k][0], rocket = RT_KINDS[r.k][2] === 'missile', dim = pick && pick !== r;
       const line = (c, w) => { g.beginPath(); xy.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q[0], q[1])); g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
-      g.globalAlpha = dim ? .25 : 1; line('rgba(8,10,11,.75)', (rocket ? 6 : 4.6)*q); line(col, (rocket ? 3.8 : pick === r ? 3.6 : 2.4)*q); if (rocket) line('rgba(10,12,13,.8)', 1.1*q);
+      g.globalAlpha = dim ? .25 : 1; line('rgba(8,10,11,.75)', (rocket ? 4.2 : 3)*q); line(col, (pick === r ? 3 : rocket ? 2.6 : 1.6)*q); if (rocket) line('rgba(10,12,13,.8)', .8*q);
       const far = (a, d) => { let q = xy[a]; for (let i = a; i >= 0 && i < xy.length; i += d) { q = xy[i]; if (Math.hypot(q[0] - xy[a][0], q[1] - xy[a][1]) > 9) break; } return q; }, z = xy.length - 1, f = far(0, 1), b = far(z, -1);
       ends.push([r, xy[0], Math.atan2(f[0] - xy[0][0], xy[0][1] - f[1]), xy[z], Math.atan2(xy[z][0] - b[0], b[1] - xy[z][1]), dim]); }
     for (const [r, a, h0, z, h1, dim] of ends) { g.globalAlpha = dim ? .25 : 1; const flying = upto < to && r.s[r.s.length - 1][0] > upto;
