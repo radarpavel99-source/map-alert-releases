@@ -489,7 +489,7 @@ function extrasHtml(){
     <div class="fr-add"><input id="myName" placeholder="Як вас підписати (імʼя)" value="${esc(cfg.myName || '')}"></div>
     <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="shExact">📍 Точне місце</button><button class="btn" id="shApprox">🏘 Приблизно (~1 км)</button></div>
     <div class="fr-add"><input id="codeIn" placeholder="Вставте посилання або код від друга"><button class="btn" id="codeAdd">Додати</button></div></div>
-  <div class="card"><h3>💬 Швидке повідомлення</h3>
+  <div class="card"><h3>📨 Повідомлення через месенджер</h3>
     <div class="note">Відкриє вибір програми (SMS, Telegram, Viber…). Координати не додаються.</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" data-msg="Я в укритті 🛡">🛡 Я в укритті</button>
     <button class="btn" data-msg="У мене все добре ✅">✅ Все добре</button><button class="btn" data-msg="Вихожу з укриття, все спокійно">🚶 Виходжу</button></div></div>
@@ -535,7 +535,7 @@ function renderFriends(){
       ${th.slice(1,4).map(x => `<div style="opacity:.8;font-size:13px">· ${tname(x.t)} ${x.d.toFixed(0)} км ${dirName(brg(f.lat,f.lon,x.t.lat,x.t.lon))}</div>`).join('')}
       <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn" data-rad="${i}">◎ Радар</button><button class="btn" data-map="${i}">На карті</button><button class="btn alt" data-ren="${i}">✏ Імʼя</button><button class="btn" style="background:#5a1f1f" data-del="${i}">Видалити</button></div></div>`; }).join('');
   if (!$('frName')) {   // build the form once: live data refreshes must not wipe what is being typed
-    V.innerHTML = `<div class="card"><h3>Додати друга або своє місце</h3>
+    V.innerHTML = `<div id="chList"></div><div class="card"><h3>Додати друга або своє місце</h3>
     <div class="fr-add"><input id="frName" placeholder="Імʼя"></div>
     <div class="fr-add"><input id="frQ" placeholder="Населений пункт"><button class="btn" id="frFind">Знайти</button></div><div id="frRes" class="results"></div>
     <div class="note">Натисніть на друга — відкриється його радар. Сповіщення, коли ціль ближче ${cfg.friendNearKm} км до друга (змінюється в налаштуваннях).</div></div>` + '<div id="frCards"></div>';
@@ -546,7 +546,7 @@ function renderFriends(){
       $('frName').value = $('frQ').value = ''; $('frRes').innerHTML = ''; friendsCheck(st.all); renderFriends(); }); };
   }
   $('frCards').innerHTML = (cards || '<div class="card">Друзів ще немає. Сюди ж можна додати свої місця: «Дім», «Робота», «Дача».</div>') + extrasHtml();
-  bindExtras();
+  bindExtras(); if (window.chJoin && !$('chList').innerHTML) chList();
   V.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (confirm('Видалити ' + cfg.friends[b.dataset.del].name + '?')) { cfg.friends.splice(b.dataset.del, 1); save(); renderFriends(); } });
   const focus = friendRadar;
   V.querySelectorAll('[data-focus]').forEach(c => c.onclick = e => { if (!e.target.closest('button')) focus(c.dataset.focus); });
@@ -608,7 +608,7 @@ function say(text){
     if (v) u.voice = v; if (cfg.voiceByType) u.pitch = (+cfg.voicePitch || 1) * (/баліст|ракет|КАБ/i.test(text) ? .75 : /шахед|БпЛА|дрон/i.test(text) ? 1.25 : 1); u.volume = Math.min(1, curVol * (cfg.voiceVol ?? 100) / 100); u.rate = +cfg.voiceRate || 1; if (!cfg.voiceByType) u.pitch = +cfg.voicePitch || 1; speechSynthesis.speak(u); } catch(e){}
 }
 function vib(p){ if (cfg.vibrate && navigator.vibrate) navigator.vibrate(p); }
-function banner(text, bg){ if (typeof evLog === 'function' && !/^(🔁|🎤|📍 Радар|✅ Прийнято)/.test(text)) evLog(text.replace(/\n/g, ' · ')); const b=$('banner'); b.textContent=text; b.style.background = bg || '#b00020'; b.style.display='block'; clearTimeout(b._t); b._t=setTimeout(()=>b.style.display='none',8000); b.onclick=()=>b.style.display='none'; }
+function banner(text, bg){ if (typeof evLog === 'function' && !/^(💬|🔁|🎤|📍 Радар|✅ Прийнято)/.test(text)) evLog(text.replace(/\n/g, ' · ')); const b=$('banner'); b.textContent=text; b.style.background = bg || '#b00020'; b.style.display='block'; clearTimeout(b._t); b._t=setTimeout(()=>b.style.display='none',8000); b.onclick=()=>b.style.display='none'; }
 function notify(title, body){
   if (NATIVE) return; // the Android service shows notifications itself
   if ('Notification' in window && Notification.permission === 'granted') try { new Notification(title, {body, tag:'mapalert'}); } catch(e){}
@@ -2426,7 +2426,7 @@ function boomCheck(){   // a new report about explosions: one big burst
 function drawBoom(g, x, y, p, R){   // p 0..1
   const fade = 1 - p, ring = (q, col, w) => { if (q <= 0 || q >= 1) return; g.globalAlpha = (1 - q) * .95; g.strokeStyle = col; g.lineWidth = w * (1 - q) + 1; g.beginPath(); g.arc(x, y, R * (.15 + 1.1 * q), 0, 7); g.stroke(); };
   for (let i = 0; i < 6; i++) { const a = i * 1.05 + .4, r = R * (.12 + .34 * p); g.globalAlpha = .4 * fade * Math.min(1, p * 4); g.fillStyle = '#8a8a8a'; g.beginPath(); g.arc(x + Math.cos(a) * r, y + Math.sin(a) * r - R * .25 * p, R * (.1 + .16 * p), 0, 7); g.fill(); }
-  if (p < .55) { const q = p / .55, r = Math.max(1, R * (.2 + .55 * Math.sqrt(q))), gr = g.createRadialGradient(x, y, 0, x, y, r);
+  if (p < .55) { const q = Math.max(0, p) / .55, r = Math.max(1, R * (.2 + .55 * Math.sqrt(q))), gr = g.createRadialGradient(x, y, 0, x, y, r);
     gr.addColorStop(0, '#fff'); gr.addColorStop(.35, '#ffe066'); gr.addColorStop(.7, '#ff7b1c'); gr.addColorStop(1, 'rgba(255,40,0,0)'); g.globalAlpha = 1 - q * q; g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
   ring(p * 1.25, '#ffd60a', 4); ring(p * 1.25 - .22, '#ff7b1c', 3);
   g.lineCap = 'round'; g.lineWidth = 2;
@@ -2875,5 +2875,6 @@ save(); quickToggles(); watchGps(); poll(); schedule(); pollAlerts(); setInterva
 if (cfg.lat == null && NATIVE) show('setView');
 </script>
 <script>setInterval(()=>{const c=document.body.classList;c.toggle('big',!!cfg.big);c.toggle('light',cfg.theme==='light');c.toggle('contrast',cfg.theme==='contrast')},500)</script>
+<script src="lib/chat.js"></script>
 </body>
 </html>
