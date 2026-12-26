@@ -2245,6 +2245,7 @@ function histMerge(){   // routes the background service recorded while the scre
   for (const id in d.t || {}) { const n = d.t[id], h = HIST[id];
     if (!h) { HIST[id] = n; continue; }
     const seen = new Set(h.p.map(q => q[0])); n.p.forEach(q => { if (!seen.has(q[0])) h.p.push(q); }); h.p.sort((a, b) => a[0] - b[0]); }
+  joinAll = joinLive = null;
   histNativeEps = (d.e || []).filter(x => x[1]).map(x => ({a: x[0], b: x[1]}));
 }
 function histEpisodes(){
@@ -2256,7 +2257,7 @@ function histEpisodes(){
   const cut = Date.now() - cfg.histDays * 864e5;
   const eps = log.filter(e => e.b >= cut).reverse();
   eps.push({a: Date.now() - 864e5, b: Date.now(), day: true});
-  eps.forEach(e => { e.ids = Object.keys(HIST).filter(id => HIST[id].p.some(q => q[0] >= e.a - 15 * 60e3 && q[0] <= e.b)); });
+  eps.forEach(e => { e.ids = Object.keys(HJ()).filter(id => HJ()[id].p.some(q => q[0] >= e.a - 15 * 60e3 && q[0] <= e.b)); });
   return eps;
 }
 let histMap = null, histLayer = null, histPlay = null, histMode = 'a';
@@ -2267,14 +2268,14 @@ function renderHistory(){
   const tabs = `<div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap"><button class="btn ${histMode === 'a' ? '' : 'alt'}" data-hm="a">🚨 По тривогах</button><button class="btn ${byT ? '' : 'alt'}" data-hm="t">🎯 По цілях</button><button class="btn ${histMode === 'c' ? '' : 'alt'}" data-hm="c">📅 Календар</button></div>`;
   if (histMode === 'c') { if (histMap) { histMap.remove(); histMap = null; } V.innerHTML = ''; dayCalendar(tabs); return; }
   if (byT) {
-    const ids = Object.keys(HIST).filter(id => HIST[id].p.length > 1).sort((a, b) => HIST[b].p[HIST[b].p.length - 1][0] - HIST[a].p[HIST[a].p.length - 1][0]);
+    const R = HJ(), ids = Object.keys(R).filter(id => R[id].p.length > 1).sort((a, b) => R[b].p[R[b].p.length - 1][0] - R[a].p[R[a].p.length - 1][0]);
     const hm = ms => new Date(ms).toLocaleTimeString('uk-UA', {hour: '2-digit', minute: '2-digit'});
     V.innerHTML = `<div style="padding:10px"><h2 style="margin:4px 0 8px">🕘 Історія цілей</h2>${tabs}
       <button class="btn" id="hHeat" style="margin-bottom:8px">🔥 Теплова карта</button>
       ${(() => { const c = Object.entries(tgCorridors()).sort((a, b) => b[1] - a[1]).slice(0, 3); return c.length ? `<div class="card"><b>🔁 Типові маршрути до вас</b><div class="note">${c.map(([k, v]) => `з ${k}: ${v}`).join(' · ')}</div></div>` : ''; })()}
       ${ids.length ? `<div class="card" id="hAll" style="cursor:pointer;border-color:#19e6e0"><b>🗺 Усі цілі за добу на одній мапі</b></div>` : ''}
       ${ids.length ? '' : '<div class="note">Ще нічого не записано.</div>'}
-      ${ids.slice(0, 200).map(id => { const h = HIST[id], p = h.p, a = p[0], z = p[p.length - 1];
+      ${ids.slice(0, 200).map(id => { const h = R[id], p = h.p, a = p[0], z = p[p.length - 1];
         let km = 0, near = 1e9; for (let i = 0; i < p.length; i++) { if (i) km += dist(p[i-1][1], p[i-1][2], p[i][1], p[i][2]); if (cfg.lat != null) near = Math.min(near, dist(cfg.lat, cfg.lon, p[i][1], p[i][2])); }
         const col = h.j ? TYPE_COLORS.jet : (TYPE_COLORS[h.y] || '#fff');
         const from = cfg.lat != null ? dirName(brg(cfg.lat, cfg.lon, a[1], a[2])) : '';
@@ -2283,7 +2284,7 @@ function renderHistory(){
           <div class="note">пролетіла ~${Math.round(km)} км · найближче до вас ${near < 1e9 ? Math.round(near) + ' км' : '—'}${from ? ' · зайшла з ' + from : ''} · точок: ${p.length}</div></div>`; }).join('')}</div>`;
     V.querySelectorAll('[data-hm]').forEach(b => b.onclick = () => { histMode = b.dataset.hm; renderHistory(); });
     $('hHeat').onclick = histHeat; if ($('hAll')) $('hAll').onclick = () => histShow(eps[eps.length - 1]);
-    V.querySelectorAll('[data-tg]').forEach(el => el.onclick = () => { const p = HIST[el.dataset.tg].p; histShow({a: p[0][0] + 15 * 60e3, b: p[p.length - 1][0], ids: [el.dataset.tg]}); });
+    V.querySelectorAll('[data-tg]').forEach(el => el.onclick = () => { const h = R[el.dataset.tg], p = h.p; histShow({a: p[0][0] + 15 * 60e3, b: p[p.length - 1][0], ids: [el.dataset.tg], src: {[el.dataset.tg]: h}}); });
     return;
   }
   V.innerHTML = `<div style="padding:10px"><h2 style="margin:4px 0 8px">🕘 Історія тривог</h2>${tabs}
@@ -2354,7 +2355,7 @@ function segDist(la, lo, p, q){   // km from a point to the part of the way betw
   return Math.hypot(ax + t*dx, ay + t*dy); }
 function epSum(e){
   const r = {n: 0, near: 0, min: null, name: '', kinds: {}, booms: HBOOM.filter(b => b[0] >= e.a - 900e3 && b[0] <= e.b + 1200e3).length};
-  for (const id in HIST) { const h = HIST[id], p = h.p.filter(q => q[0] >= e.a - 900e3 && q[0] <= e.b); if (!p.length) continue;   // the same period as on the map
+  const R = HJ(); for (const id in R) { const h = R[id], p = h.p.filter(q => q[0] >= e.a - 900e3 && q[0] <= e.b); if (!p.length) continue;   // the same period as on the map
     r.n++; const k = rtKind(h); r.kinds[k] = (r.kinds[k] || 0) + 1; if (cfg.lat == null) continue;
     let d = 1e9; p.forEach((q, i) => d = Math.min(d, i && q[0] - p[i-1][0] < 900e3 ? segDist(cfg.lat, cfg.lon, p[i-1], q) : dist(cfg.lat, cfg.lon, q[1], q[2])));
     if (d <= cfg.radius) r.near++; if (r.min == null || d < r.min) { r.min = d; r.name = h.n; } }
@@ -2381,7 +2382,7 @@ function histShow(e){
   const M = histMap = L.map('hMap', {zoomControl: false, attributionControl: false, zoomAnimation: false, fadeAnimation: false, inertia: false, zoomSnap: .1, minZoom: 4}); $('hMap').style.background = '#141617';
   const cvMap = document.createElement('canvas'); cvMap.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:450;pointer-events:none'; $('hMap').appendChild(cvMap);
   const hm = ms => new Date(ms).toLocaleTimeString('uk-UA', {hour: '2-digit', minute: '2-digit'}), from = e.a - 15 * 60e3, to = e.b;
-  const every = e.ids.map(id => { const h = (e.src || HIST)[id]; if (!h) return null; const p = h.p.filter(q => q[0] >= from && q[0] <= to); return p.length ? {h, k: rtKind(h), p, s: rtSmooth(p)} : null; }).filter(Boolean);
+  const every = e.ids.map(id => { const h = (e.src || HJ())[id] || HIST[id]; if (!h) return null; const p = h.p.filter(q => q[0] >= from && q[0] <= to); return p.length ? {h, k: rtKind(h), p, s: rtSmooth(p)} : null; }).filter(Boolean);
   let routes = [], booms = [], upto = to, land = null, landKey = '', pick = null;
   const isTall = () => cvMap.clientWidth < 600, kindsOf = () => Object.keys(RT_KINDS).map(k => [k, routes.filter(r => r.k === k).length]).filter(k => k[1]);   // narrow screen: the legend goes under the title
   const choose = () => { const near = cfg.histNear && cfg.lat != null && every.length > 1, km = Math.max(150, cfg.radius * 2);
@@ -2546,7 +2547,7 @@ function tgCardExtra(t){
 }
 function tgCorridors(){   // how many recorded targets entered from each direction
   const c = {}; if (cfg.lat == null) return c;
-  for (const id in HIST) { const p = HIST[id].p; if (p.length < 2 || !p.some(q => dist(cfg.lat, cfg.lon, q[1], q[2]) <= 150)) continue; const k = dirName(brg(cfg.lat, cfg.lon, p[0][1], p[0][2])); c[k] = (c[k] || 0) + 1; }
+  const R = HJ(); for (const id in R) { const p = R[id].p; if (p.length < 2 || !p.some(q => dist(cfg.lat, cfg.lon, q[1], q[2]) <= 150)) continue; const k = dirName(brg(cfg.lat, cfg.lon, p[0][1], p[0][2])); c[k] = (c[k] || 0) + 1; }
   return c;
 }
 const showTipBase = showTip;
@@ -2929,6 +2930,7 @@ save(); quickToggles(); watchGps(); poll(); schedule(); pollAlerts(); setInterva
 if (cfg.lat == null && NATIVE) show('setView');
 </script>
 <script>setInterval(()=>{const c=document.body.classList;c.toggle('big',!!cfg.big);c.toggle('light',cfg.theme==='light');c.toggle('contrast',cfg.theme==='contrast')},500)</script>
+<script src="lib/join.js"></script>
 <script src="lib/days.js"></script>
 <script src="lib/chat.js"></script>
 <script src="lib/more.js"></script>

@@ -7,7 +7,7 @@ function dayOpen(){ return dayDb = dayDb || new Promise((ok, no) => { const r = 
 const dayReq = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const dayGet = async (s, k) => dayReq((await dayOpen()).transaction(s).objectStore(s).get(k));
 function daySimplify(p){   // leaves only the points that shape the way: nothing moves by more than ~0.7 km
-  if (p.length < 3) return p; const keep = new Set([0, p.length - 1]), st = [[0, p.length - 1]];
+  if (p.length < 3) return p; const keep = new Set([0, wayStop(p), p.length - 1]), st = [[0, p.length - 1]];
   while (st.length) { const [a, b] = st.pop(); let w = .7, j = -1; for (let i = a + 1; i < b; i++) { const d = segDist(p[i][1], p[i][2], p[a], p[b]); if (d > w) { w = d; j = i; } } if (j > 0) { keep.add(j); st.push([a, j], [j, b]); } }
   return p.filter((q, i) => keep.has(i)); }
 let dayJob = Promise.resolve();
@@ -21,13 +21,14 @@ async function dayKeepGo(all){
     for (const id in days[k]) { const p = days[k][id], o = old.t[id], h = HIST[id]; if (h && (!o || p.length > o.c)) old.t[id] = {y: h.y, j: h.j, n: h.n, ...(h.k ? {k: h.k} : {}), ...(h.p[0][0] < a ? {z: 1} : {}), c: p.length, p: daySimplify(p)}; }
     for (const x of HBOOM) if (x[0] >= a && x[0] <= b && !old.b.some(y => y[0] === x[0] && y[1] === x[1])) old.b.push(x);
     await dayPut(k, old); }
+  const S = await daySums(); for (const k in S) if (S[k].v !== 2) { const d = await dayGet('days', k); if (d) await dayPut(k, d); }   // counted before the pieces of one target were put together
   const tx = (await dayOpen()).transaction(['days', 'sum'], 'readwrite'), old = IDBKeyRange.upperBound(dayKey(now - DAY_KEEP*864e5)); tx.objectStore('days').delete(old); tx.objectStore('sum').delete(old);
 }
-async function dayPut(k, d){ const kinds = {}; for (const id in d.t) { const q = rtKind(d.t[id]); kinds[q] = (kinds[q] || 0) + 1; }
-  const tx = (await dayOpen()).transaction(['days', 'sum'], 'readwrite'); tx.objectStore('days').put(d, k); tx.objectStore('sum').put({n: Object.keys(d.t).length, kinds, b: d.b.length, h: dayHours(d)}, k);
+async function dayPut(k, d){ const kinds = {}, R = joinRoutes(d.t); for (const id in R) { const q = rtKind(R[id]); kinds[q] = (kinds[q] || 0) + 1; }
+  const tx = (await dayOpen()).transaction(['days', 'sum'], 'readwrite'); tx.objectStore('days').put(d, k); tx.objectStore('sum').put({n: Object.keys(R).length, kinds, b: d.b.length, h: dayHours({t: R}), v: 2}, k);
   await new Promise((ok, no) => { tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error); }); }
 async function daySums(){ const s = (await dayOpen()).transaction('sum').objectStore('sum'), [k, v] = await Promise.all([dayReq(s.getAllKeys()), dayReq(s.getAll())]); return Object.fromEntries(k.map((x, i) => [x, v[i]])); }
-async function dayShow(k){ const d = await dayGet('days', k); if (!d) return; histShow({a: dayStart(k) + 900e3, b: Math.min(dayEnd(k), Date.now()), ids: Object.keys(d.t), src: d.t, booms: d.b, many: true}); }
+async function dayShow(k){ const d = await dayGet('days', k); if (!d) return; const R = joinRoutes(d.t); histShow({a: dayStart(k) + 900e3, b: Math.min(dayEnd(k), Date.now()), ids: Object.keys(R), src: R, booms: d.b, many: true}); }
 
 const DAY_COL = [[1, '#4a3a16'], [20, '#8a4b12'], [60, '#c04a12'], [150, '#e0241c']], dayCol = n => DAY_COL.reduce((a, [m, c]) => n >= m ? c : a, '#1d3a2a');
 let dayMonth = null;
@@ -68,12 +69,12 @@ function reviewDraw(){
   if (key !== rvKey) { rvKey = key; rvLand = document.createElement('canvas'); rvLand.width = rvCv.width; rvLand.height = rvCv.height; const lg = rvLand.getContext('2d'); lg.scale(dpr, dpr); rtLand(lg, W, H, P, z); }
   g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(rvLand, 0, 0); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineCap = g.lineJoin = 'round';
   const now = replay ? replay.t : Date.now(), live = new Map(st.all.map(t => [t.id, t])), q = Math.max(.6, Math.min(1, (z - 3.4) / 2.8)), cnt = {}, from = replay ? replay.from : now - 30*60e3;
-  if (cfg.tracks !== 'off' || replay) for (const id in HIST) { const h = HIST[id], t = replay ? null : live.get(id), last = h.p[h.p.length-1]; if (!last || !t && last[0] < from || h.p[0][0] > now) continue;   // flying now, or gone less than 30 min ago (dim)
+  if (cfg.tracks !== 'off' || replay) { const R = HJ(!replay); for (const id in R) { const h = R[id], t = replay ? null : live.get(h.ids.slice().reverse().find(i => live.has(i))), last = h.p[h.p.length-1]; if (!last || !t && last[0] < from || h.p[0][0] > now) continue;   // flying now, or gone less than 30 min ago (dim)
     const k = rtKind(h); if (!rvType(k)) continue; let s = rvSmooth(h); if (replay) s = s.filter(x => x[0] >= from && x[0] <= now); const xy = s.map(x => P(x[1], x[2])); if (t) xy.push(P(t.lat, t.lon)); if (xy.length < 2) { if (replay && xy.length) rtShape(g, ...xy[0], 0, k, 9*q); continue; }
     const rocket = RT_KINDS[k][2] === 'missile', line = (c, w) => { g.beginPath(); xy.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.strokeStyle = c; g.lineWidth = w; g.stroke(); }, a = xy[xy.length-1]; let b = xy[0]; for (let i = xy.length-2; i >= 0; i--) if (Math.hypot(xy[i][0]-a[0], xy[i][1]-a[1]) > 9) { b = xy[i]; break; }
     const fly = replay && last[0] > now; g.globalAlpha = t || fly ? 1 : .4; line('rgba(8,10,11,.75)', (rocket ? 4.2 : 3)*q); line(RT_KINDS[k][0], (rocket ? 2.6 : 1.6)*q); if (rocket) line('rgba(10,12,13,.8)', .8*q);
     g.beginPath(); g.arc(...xy[0], 3*q, 0, 7); g.fillStyle = RT_KINDS[k][0]; g.fill(); if (fly) { rtShape(g, ...a, Math.atan2(a[0]-b[0], b[1]-a[1]), k, 9*q); cnt[k] = (cnt[k] || 0) + 1; }
-    g.globalAlpha = 1; }
+    g.globalAlpha = 1; } }
   const bm = HBOOM.filter(b => b[0] <= now && b[0] >= (replay ? from : now - 60*60e3)); for (const b of bm) rtBurst(g, ...P(b[1], b[2]), 12*q);
   if (!replay) for (const t of st.all) { const k = rvKind(t); if (rvType(k)) cnt[k] = (cnt[k] || 0) + 1; }
   const ks = Object.keys(RT_KINDS).filter(k => cnt[k]), n = ks.reduce((a, k) => a + cnt[k], 0); const zl = $('zoneLive').getBoundingClientRect(), mt = $('map').getBoundingClientRect().top, B = zl.height && $('zoneLive').style.visibility !== 'hidden' ? Math.max(H * .45, Math.min(H, zl.top - mt - 4)) : H;   // above the table of the nearest targets

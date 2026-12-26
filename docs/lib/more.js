@@ -21,9 +21,9 @@ let famLib = [], famAt = 0, famBusy = false; const famRes = {}, famSaid = new Se
 async function famLoad(){   // routes of the last 60 days from the calendar plus the current history
   if (famBusy) return; famBusy = true; famAt = Date.now(); const src = {};
   try { const now = Date.now(); for (const k of Object.keys(await daySums()).filter(k => k >= dayKey(now - 60*864e5))) { const d = await dayGet('days', k); for (const id in d.t) src[id + '|' + k] = d.t[id]; } } catch(e) {}
-  for (const id in HIST) { for (const k in src) if (k.startsWith(id + '|')) delete src[k]; src[id] = HIST[id]; }
-  famLib = famRoutes(src); famBusy = false;
-  if (NATIVE && NATIVE.routeLib) { const o = {}; famLib.forEach(r => { if (!HIST[r.id]) o[r.id] = r.p; }); NATIVE.routeLib(JSON.stringify(o)); } }
+  for (const id in HIST) { for (const k in src) if (k.startsWith(id + '|')) delete src[k]; }
+  const old = joinRoutes(src); famLib = famRoutes({...old, ...HJ()}); famBusy = false;
+  if (NATIVE && NATIVE.routeLib) { const o = {}; famLib.forEach(r => { if (old[r.id]) o[r.id] = r.p; }); NATIVE.routeLib(JSON.stringify(o)); } }
 function famCheck(list){
   if (!cfg.famWarn || !cfg.histOn || cfg.lat == null) return; const now = Date.now(); if (now - famAt > 3600e3) famLoad();
   const fresh = []; for (const t of list) { if (t.d <= cfg.radius || t.d > FAM_MAX || !HIST[t.id]) { if (t.d <= cfg.radius) delete famRes[t.id]; continue; }
@@ -54,7 +54,7 @@ function friendsRollOn(){ const go = (id, x) => { const b = $(id); if (b) b.oncl
 // ---------- 3. morning digest: what happened during the night ----------
 function nightSpan(){ const b = new Date(); if (b.getHours() >= +cfg.nsHour) b.setHours(+cfg.nsHour, 0, 0, 0); const a = new Date(b); if (a.getHours() < 22) a.setDate(a.getDate() - 1); a.setHours(22, 0, 0, 0); return {a: a.getTime(), b: b.getTime()}; }
 function nightInfo(s){ const eps = histEpisodes().filter(e => !e.day && e.a < s.b && e.b > s.a), al = eps.reduce((x, e) => x + Math.min(e.b, s.b) - Math.max(e.a, s.a), 0), r = epSum({a: s.a + 900e3, b: s.b});
-  return {...r, eps: eps.length, al, ids: Object.keys(HIST).filter(id => HIST[id].p.some(q => q[0] >= s.a && q[0] <= s.b))}; }
+  return {...r, eps: eps.length, al, ids: Object.keys(HJ()).filter(id => HJ()[id].p.some(q => q[0] >= s.a && q[0] <= s.b))}; }
 nightSummary = function(force){
   const d = new Date(), key = dayKey(d); if (!force && (!cfg.nightSummary || d.getHours() < +cfg.nsHour || d.getHours() >= Math.max(13, +cfg.nsHour + 1) || localStorage.getItem('nsDay') === key)) return;
   if (!force && (cfg.alertOn || st.near.length || ($('sheet') && getComputedStyle($('sheet')).display !== 'none'))) return;   // danger now, or another window is open: the digest waits
