@@ -18,13 +18,14 @@ async function dayKeepGo(all){
   for (const id in HIST) for (const q of HIST[id].p) if (q[0] >= from) { const k = dayKey(q[0]), d = days[k] = days[k] || {}; (d[id] = d[id] || []).push(q); }
   days[dayKey(now)] = days[dayKey(now)] || {};   // a quiet day is a record too
   for (const k in days) { const old = await dayGet('days', k) || {t: {}, b: []}, a = dayStart(k), b = dayEnd(k);
-    for (const id in days[k]) { const p = days[k][id], o = old.t[id], h = HIST[id]; if (h && (!o || p.length > o.c)) old.t[id] = {y: h.y, j: h.j, n: h.n, ...(h.k ? {k: h.k} : {}), c: p.length, p: daySimplify(p)}; }
+    for (const id in days[k]) { const p = days[k][id], o = old.t[id], h = HIST[id]; if (h && (!o || p.length > o.c)) old.t[id] = {y: h.y, j: h.j, n: h.n, ...(h.k ? {k: h.k} : {}), ...(h.p[0][0] < a ? {z: 1} : {}), c: p.length, p: daySimplify(p)}; }
     for (const x of HBOOM) if (x[0] >= a && x[0] <= b && !old.b.some(y => y[0] === x[0] && y[1] === x[1])) old.b.push(x);
-    const kinds = {}; for (const id in old.t) { const q = rtKind(old.t[id]); kinds[q] = (kinds[q] || 0) + 1; }
-    const tx = (await dayOpen()).transaction(['days', 'sum'], 'readwrite'); tx.objectStore('days').put(old, k); tx.objectStore('sum').put({n: Object.keys(old.t).length, kinds, b: old.b.length}, k);
-    await new Promise((ok, no) => { tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error); }); }
+    await dayPut(k, old); }
   const tx = (await dayOpen()).transaction(['days', 'sum'], 'readwrite'), old = IDBKeyRange.upperBound(dayKey(now - DAY_KEEP*864e5)); tx.objectStore('days').delete(old); tx.objectStore('sum').delete(old);
 }
+async function dayPut(k, d){ const kinds = {}; for (const id in d.t) { const q = rtKind(d.t[id]); kinds[q] = (kinds[q] || 0) + 1; }
+  const tx = (await dayOpen()).transaction(['days', 'sum'], 'readwrite'); tx.objectStore('days').put(d, k); tx.objectStore('sum').put({n: Object.keys(d.t).length, kinds, b: d.b.length, h: dayHours(d)}, k);
+  await new Promise((ok, no) => { tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error); }); }
 async function daySums(){ const s = (await dayOpen()).transaction('sum').objectStore('sum'), [k, v] = await Promise.all([dayReq(s.getAllKeys()), dayReq(s.getAll())]); return Object.fromEntries(k.map((x, i) => [x, v[i]])); }
 async function dayShow(k){ const d = await dayGet('days', k); if (!d) return; histShow({a: dayStart(k) + 900e3, b: Math.min(dayEnd(k), Date.now()), ids: Object.keys(d.t), src: d.t, booms: d.b, many: true}); }
 
@@ -44,6 +45,8 @@ async function dayCalendar(tabs){
     <div class="dayG">${'Пн Вт Ср Чт Пт Сб Нд'.split(' ').map(x => `<i>${x}</i>`).join('')}${cells.join('')}</div>
     <div style="display:flex;gap:9px;flex-wrap:wrap;font-size:12px;margin-top:9px;opacity:.9">${[['0', '#1d3a2a'], ['1–19', DAY_COL[0][1]], ['20–59', DAY_COL[1][1]], ['60–149', DAY_COL[2][1]], ['150+', DAY_COL[3][1]]].map(([t, c]) => `<span><i style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${c};vertical-align:-2px"></i> ${t}</span>`).join('')}<span>– немає запису</span></div></div>
     <div class="card"><b>За місяць: ${sum} цілей</b>${top ? `<br>Найважчий день: <b>${dm(top)}</b>, ${S[top].n} цілей` : ''}${Object.keys(RT_KINDS).filter(k => kinds[k]).map(k => `<div style="color:${RT_KINDS[k][0]}">● ${RT_KINDS[k][1]}: <b>${kinds[k]}</b></div>`).join('')}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 10px"><button class="btn" id="dStat">📊 Коли найчастіше атакують</button><button class="btn alt" id="dOut">📤 Зберегти у файл</button><label class="btn alt">📥 Додати з файлу<input type="file" id="dIn" accept=".json,application/json" style="display:none"></label></div>
+    <div class="note">Файл переносить календар між телефоном і ПК: дні зберуться разом. Вашого місця в ньому немає.</div>
     <div class="note">Натисніть на день, щоб побачити його мапу. Число — скільки цілей записав цей пристрій по всій Україні; нічна атака ділиться опівночі. Дні зберігаються рік.${NATIVE ? ' Відкривайте програму хоча б раз на тиждень, щоб фоновий запис потрапив у календар.' : ' Запис іде, поки програма відкрита.'}</div>`);
   const go = n => { const d = new Date(M[0], M[1] + n, 1); dayMonth = [d.getFullYear(), d.getMonth()]; dayCalendar(tabs); }; $('dPrev').onclick = () => go(-1); $('dNext').onclick = () => go(1);
   V.querySelectorAll('[data-day]').forEach(b => b.onclick = () => dayShow(b.dataset.day));

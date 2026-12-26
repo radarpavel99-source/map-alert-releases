@@ -152,7 +152,7 @@ const TYPICAL_KMH = {jet:500, uav:170, fpv:90, missile:800, cruise:800, ballisti
 const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   radarRange:2, rings:'5,10,15,20,25,30', ringStep:10, sweep:'dashed', labels:true, bg:'dark', names:true, courseKm:30,
   mapStyle:'dark', mapRange:3,
-  role:'', shot:false, atc:'0', friendAlarm:true, shelterTell:true, shelterMin:0, hidePlaces:false, micSens:'1', privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, clearSum:true, mapReview:true, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
+  role:'', shot:false, atc:'0', friendAlarm:true, shelterTell:true, shelterMin:0, hidePlaces:false, micSens:'1', privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, clearSum:true, mapReview:true, famWarn:true, shelterChat:null, nsHour:7, micLan:false, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
   quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:true, ovMode:'near', overlayKm:50, ovRadar:true, ovRadarKm:15, ovRadarSize:95, mapAll:true, zoneRadar:true, radarCounts:true, hourly:true, records:true, oblastBorders:true, oblastNames:true, raionCount:true, threatSector:true, fastNear:true, fastKm:30, noDup:true, autoDim:false, radarBright:100, trip:false, tripKm:20, groups:true, whereTo:true, turnAlert:true, pauseUntil:0, citySwipe:true, dirVib:false, voiceBtn:true, evLog:true, overlayAlpha:95,
   redNight:false, simpleMode:false, radarScan:true, radarFont:'12', tgSmooth:true, tgForecast:true, tgGroups:true, tgCard:true, tgGone:true, fx:true, tgRisk:true, mapType:'all', histOn:true, histKm:1500, histNear:false, histDays:7, firstAidBtn:true, weekAuto:true, walkTimes:true, voiceByType:false, routeOn:false, routeTo:0, routeKm:10, nightCompare:true, replay:true, watchVib:false, cmpBatt:true, cmpBattPct:20, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
   places:[], sounds:{ballistic:'siren',missile:'siren',uav:'beep',near:'siren',clear:'chime'}, vibTypes:true, batterySaver:true, batteryPct:15, shelterSince:0,
@@ -223,7 +223,10 @@ function wipeAll(){
 // ---------- sound: this phone as a sensor, check of a recording ----------
 function soundHtml(sel){ return `<h2>Датчик звуку</h2>
   ${NATIVE && NATIVE.micStart ? `<div class="note">Старий телефон на балконі слухає небо й подає сигнал, коли звук схожий на двигун шахеда. Звук не записується й нікуди не передається. Тримайте телефон на зарядці, мікрофоном до вулиці, захистіть від вітру й дощу. Після перезапуску телефона увімкніть датчик знову.</div>
-  <div class="row"><b id="micSt">…</b><button class="btn" id="micGo">…</button></div>` : ''}
+  <div class="row"><b id="micSt">…</b><button class="btn" id="micGo">…</button></div>
+  ${NATIVE.lanState ? `<div class="row"><span>📡 Передавати сигнал на ПК по Wi‑Fi</span><input type="checkbox" data-k="micLan" ${cfg.micLan ? 'checked' : ''}></div>
+  <div class="card" id="lanSt" style="display:none"><div class="note">Код для ПК (Map Alert → Датчики звуку → Телефон по Wi‑Fi):</div><div id="lanTx"></div><button class="btn alt" id="lanNew" style="margin-top:8px">🔄 Новий код</button>
+  <div class="note">Телефон і ПК мають бути в одній мережі Wi‑Fi. Передається лише «чую / не чую», зашифровано. Інтернет не потрібен.</div></div>` : ''}` : ''}
   ${sel('micSens','Чутливість',{0.7:'Низька (менше хибних)',1:'Звичайна',1.3:'Висока',1.6:'Найвища'})}
   <div class="row"><span>Перевірити запис звуку (MP3, WAV, відео)</span><label class="btn alt">📁 Файл<input type="file" id="sndFile" accept="audio/*,video/*" style="display:none"></label></div>
   <div class="note" id="sndRes" style="font-size:15px;color:#eafff0"></div>
@@ -2675,6 +2678,7 @@ function settingsUI(){
   ${num('nightTo','Ніч до (година)',0,23)}
   ${num('nightKm','Вночі попереджати ближче, км',1,100)}
   ${chk('allClear','Сповіщати про відбій тривоги')}
+  ${NATIVE && NATIVE.chatPost ? chk('shelterChat','🛡 «Я в укритті» — повідомляти друзів у чаті') : ''}
   ${chk('clearSum','Після відбою показати підсумок тривоги')}
   <h3>🔋 Економія батареї</h3>
   ${chk('batterySaver','При низькому заряді оновлювати раз на хвилину (попередження працюють)')}
@@ -2697,7 +2701,8 @@ function settingsUI(){
   <div class="note">Вийти — тримати палець на екрані 3 секунди.</div>
   <h3>📴 Звʼязок і підсумки</h3>
   ${chk('offlineWarn','Велике попередження, коли немає звʼязку більше 3 хв')}
-  ${chk('nightSummary','☀️ Зранку показати підсумок ночі')}
+  ${chk('nightSummary','🌅 Зранку показати, що було вночі')}
+  ${num('nsHour','… о котрій годині',4,12)}
   <div class="row"><button class="btn alt" id="nsBtn">☀️ Показати підсумок зараз</button></div>
   ${NATIVE ? `<h3>⌚ Годинник і екран блокування</h3>${chk('watchImportant','На годинник — лише балістика, ракети й «Ціль поруч»')}${chk('lockStatus','Стан радара видно на екрані блокування')}` : ''}
   <h3>🧭 Укриття й рідні</h3>
@@ -2733,6 +2738,7 @@ function settingsUI(){
   <div class="row"><span>Подивитися, як це виглядає</span><button class="btn alt" id="fxBtn">▶ Приклад</button></div>
   ${chk('tgRisk','Показувати ризик пройти через вашу зону')}
   <h3>🕘 Історія</h3>
+  ${chk('famWarn','🔁 Попереджати, коли ціль летить маршрутом, яким раніше долітали до вас')}
   ${chk('histOn','Записувати маршрути цілей для вкладки «Історія»')}
   ${num('histKm','… цілі ближче, км (1500 = уся Україна)',50,1500,50)}
   ${num('histDays','… зберігати, днів',1,14,1)}
@@ -2925,5 +2931,6 @@ if (cfg.lat == null && NATIVE) show('setView');
 <script>setInterval(()=>{const c=document.body.classList;c.toggle('big',!!cfg.big);c.toggle('light',cfg.theme==='light');c.toggle('contrast',cfg.theme==='contrast')},500)</script>
 <script src="lib/days.js"></script>
 <script src="lib/chat.js"></script>
+<script src="lib/more.js"></script>
 </body>
 </html>
