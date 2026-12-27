@@ -152,7 +152,7 @@ const TYPICAL_KMH = {jet:500, uav:170, fpv:90, missile:800, cruise:800, ballisti
 const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   radarRange:2, rings:'5,10,15,20,25,30', ringStep:10, sweep:'dashed', labels:true, bg:'dark', names:true, courseKm:30,
   mapStyle:'dark', mapRange:3,
-  role:'', shot:false, atc:'0', friendAlarm:true, shelterTell:true, shelterMin:0, hidePlaces:false, micSens:'1', privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, clearSum:true, mapReview:true, famWarn:true, shelterChat:null, nsHour:7, micLan:false, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
+  role:'', shot:false, atc:'0', friendAlarm:true, shelterTell:true, shelterMin:0, hidePlaces:false, hearFriends:true, hearShare:false, micSens:'1', privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, clearSum:true, mapReview:true, famWarn:true, shelterChat:null, nsHour:7, micLan:false, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
   quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:true, ovMode:'near', overlayKm:50, ovRadar:true, ovRadarKm:15, ovRadarSize:95, mapAll:true, zoneRadar:true, radarCounts:true, hourly:true, records:true, oblastBorders:true, oblastNames:true, raionCount:true, threatSector:true, fastNear:true, fastKm:30, noDup:true, autoDim:false, radarBright:100, trip:false, tripKm:20, groups:true, whereTo:true, turnAlert:true, pauseUntil:0, citySwipe:true, dirVib:false, voiceBtn:true, evLog:true, overlayAlpha:95,
   redNight:false, simpleMode:false, radarScan:true, radarFont:'12', tgSmooth:true, tgForecast:true, tgGroups:true, tgCard:true, tgGone:true, fx:true, tgRisk:true, mapType:'all', histOn:true, histKm:1500, histNear:false, histDays:7, firstAidBtn:true, weekAuto:true, walkTimes:true, voiceByType:false, routeOn:false, routeTo:0, routeKm:10, nightCompare:true, replay:true, watchVib:false, cmpBatt:true, cmpBattPct:20, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
   places:[], sounds:{ballistic:'siren',missile:'siren',uav:'beep',near:'siren',clear:'chime'}, vibTypes:true, batterySaver:true, batteryPct:15, shelterSince:0,
@@ -916,6 +916,7 @@ function drawRadarCore(){
   const atc = +cfg.atc || 0, atcItems = [];
   if (atc !== 4 && atc !== 6) drawTrails(ctx, C, sc);
   drawFx(ctx, (la, lo) => { const d = dist(cfg.lat, cfg.lon, la, lo), b = (brg(cfg.lat, cfg.lon, la, lo) - rot())*D2R; return d > rng ? null : [C[0]+Math.sin(b)*d*sc, C[1]-Math.cos(b)*d*sc]; });
+  if (typeof hearDraw === 'function') hearDraw(ctx, (la, lo) => { const d = dist(cfg.lat, cfg.lon, la, lo), b = (brg(cfg.lat, cfg.lon, la, lo) - rot())*D2R; return d > rng ? null : [C[0]+Math.sin(b)*d*sc, C[1]-Math.cos(b)*d*sc]; }, sc);
   // targets
   spots = [];
   for (const t of shown) {
@@ -2507,6 +2508,7 @@ function fxMap(){   // the same animations over the live map
   const g = cvs.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
   const m = $('map').getBoundingClientRect(), o = cvs.getBoundingClientRect();
   drawFx(g, (la, lo) => { const p = map.latLngToContainerPoint([la, lo]), x = p.x + m.left - o.left, y = p.y + m.top - o.top; return x < -50 || y < -50 || x > W + 50 || y > H + 50 ? null : [x, y]; }, true);
+  if (typeof hearDraw === 'function') { const u = (la, lo) => { const p = map.latLngToContainerPoint([la, lo]); return [p.x + m.left - o.left, p.y + m.top - o.top]; }, a = u(49, 31), b = u(50, 31); hearDraw(g, u, Math.abs(a[1] - b[1]) / 111.2); }
 }
 function fxDemo(){
   if (cfg.lat == null) return; show('radarView'); const r = cfg.radius, q = dest(cfg.lat, cfg.lon, 60, r * .7), z = dest(cfg.lat, cfg.lon, 290, r * .8);
@@ -2725,7 +2727,7 @@ function settingsUI(){
   ${chk('shelterTell','Казати, чи встигнете дійти до укриття')}
   ${num('shelterMin','Скільки хвилин іти (0 = рахувати за «Моїми укриттями»)',0,60)}
   <div class="note">Час підльоту приблизний, тому програма залишає запас. Якщо сумніваєтесь, станьте за дві стіни.</div>
-  ${soundHtml(sel)}
+  ${soundHtml(sel)}${typeof hearHtml === 'function' ? hearHtml() : ''}
   <h2>Ще</h2>
   <h3>🆕 Нове</h3>
   ${chk('simpleMode','👵 Простий режим для батьків: лише «Тихо / Небезпека» і одна кнопка (вийти — утримати низ екрана 3 с)')}
@@ -2933,6 +2935,7 @@ if (cfg.lat == null && NATIVE) show('setView');
 <script src="lib/join.js"></script>
 <script src="lib/days.js"></script>
 <script src="lib/chat.js"></script>
+<script src="lib/hear.js"></script>
 <script src="lib/more.js"></script>
 </body>
 </html>

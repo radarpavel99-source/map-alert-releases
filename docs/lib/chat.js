@@ -4,7 +4,7 @@
 // The same protocol is in desktop/chat.py and Chat.kt:
 //   topic = "ma" + hex(sha256("ma-topic|" + secret))[0:40], key = sha256("ma-key|" + secret)
 //   body = base64url(iv[12] + AES-GCM(JSON padded with spaces to 256 bytes, aad = topic))
-//   JSON: i id, f sender, n sender's name, t ms, k m (text) | h (hello) | a (received, r = ids), x text
+//   JSON: i id, f sender, n sender's name, t ms, k m (text) | h (hello) | a (received, r = ids) | s (a sound sensor hears it: la lo place, q sensor), x text
 const RELAY = 'https://ntfy.sh/', CH_DAYS = 7, CH_MAX = 200;
 const CH_QUICK = ['✅ У мене все добре', '🛡 Я в укритті', '🚨 Потрібна допомога', '❓ Ти як?', '📞 Подзвони'];
 let CH = {me: '', l: []}; try { const c = JSON.parse(localStorage.getItem('chats') || 'null'); if (c && Array.isArray(c.l)) CH = c; } catch(e) {}
@@ -48,6 +48,7 @@ async function chGot(c, body, quiet){   // one encrypted line from the relay
   c.p = c.p || [];
   if (!c.p.includes(d.f)) { c.p.push(d.f); if (c.p.length === 1) { if (name && !c.own) c.n = name; } else c.m.push({i: chRand(6), sys: 1, t: Date.now(), x: `⚠ До чату приєднався ще хтось: «${name || 'без імені'}». Якщо це не ваш друг, видаліть чат і створіть новий.`}); }
   if (d.k === 'h') { c.m.push({i: d.i, sys: 1, t: Math.min(Date.now(), d.t), x: `🤝 ${name || 'Друг'} на звʼязку`}); chSave(); chDraw(); return; }
+  if (d.k === 's') { chSave(); if (typeof hearGot === 'function') hearGot(c, d); return; }
   if (d.k !== 'm') return;
   const x = String(d.x || '').slice(0, 500); c.m.push({i: d.i, x, t: Math.min(Date.now(), d.t), n: c.p.length > 1 ? name : ''}); c.m.sort((a, b) => a.t - b.t);
   const open = chCur === c && !document.hidden; if (!open) c.un = (c.un || 0) + 1;
