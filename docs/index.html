@@ -153,7 +153,7 @@ const DEF = {name:'', lat:null, lon:null, gps:false, radius:50, poll:10,
   radarRange:2, rings:'5,10,15,20,25,30', ringStep:10, sweep:'dashed', labels:true, bg:'dark', names:true, courseKm:30,
   mapStyle:'dark', mapRange:3,
   role:'', shot:false, atc:'0', friendAlarm:true, shelterTell:true, shelterMin:0, hidePlaces:false, hearFriends:true, hearShare:false, micSens:'1', privacy:true, offlineMap:true, ainOn:true, alertTimes:true, tgBoom:true, tgMap:true, tgMapMin:20, theme:'dark', volNear:100, volAttn:80, voiceNear:true, voiceAttn:true, cone:true, friendsRadar:true, nightOn:false, nightFrom:23, nightTo:7, nightKm:15, allClear:true, clearSum:true, mapReview:true, famWarn:true, shelterChat:null, nsHour:7, micLan:false, big:false, shelters:[], compass:true, degGrid:true, tracks:'alert', trackStyle:'times', friends:[], friendKm:50, friendNearKm:15, friendAlert:true, ignoreSilent:true, gpsGuard:true, alertAreas:true, tgOn:true, tgVoice:true, tgLocalOnly:true, tgKinds:{strat:true,ballistic:true,cruise:true,launch:true,mig:false,explosion:false,kab:false,jet:true,uav:true,info:false}, nearKm:5, attentionKm:10, zoneRepeat:0, zoneOn:true, sound:true, enterAlert:true, approach:true, voice:true, approachKm:25, approachRepeat:60, autoKm:30, vibrate:true,
-  quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:true, ovMode:'near', overlayKm:50, ovRadar:true, ovRadarKm:15, ovRadarSize:95, mapAll:true, zoneRadar:true, radarCounts:true, hourly:true, records:true, oblastBorders:true, oblastNames:true, raionCount:true, threatSector:true, fastNear:true, fastKm:30, noDup:true, autoDim:false, radarBright:100, trip:false, tripKm:20, groups:true, whereTo:true, turnAlert:true, pauseUntil:0, citySwipe:true, dirVib:false, voiceBtn:true, evLog:true, overlayAlpha:95,
+  quickSay:true, confirmNear:false, confirmSec:30, sosNumbers:'', sosText:'Я в укритті, все добре.', sosCoords:false, appShortcuts:true, widgetRadar:true, extApps:true, parktronic:false, parkKm:20, trail:true, trailMin:10, shelterHint:true, watchImportant:false, quietSched:false, quietDays:'work', quietFrom:9, quietTo:18, kidMode:false, offlineWarn:true, lockStatus:true, phonesNight:false, nightSummary:true, setTab:'place', oblastClear:'mine', shelterCompass:true, famCheck:true, famText:'Ви в укритті? Відповідайте ✅ якщо все добре.', heat:true, heatRadar:false, countdown:true, callQuiet:true, repeatBtn:true, lang:'uk', overlay:true, ovMode:'near', overlayKm:50, ovRadar:true, ovRadarKm:30, ovAlert:true, autoRadar:true, autoRadarKm:30, ovRadarSize:95, mapAll:true, zoneRadar:true, radarCounts:true, hourly:true, records:true, oblastBorders:true, oblastNames:true, raionCount:true, threatSector:true, fastNear:true, fastKm:30, noDup:true, autoDim:false, radarBright:100, trip:false, tripKm:20, groups:true, whereTo:true, turnAlert:true, pauseUntil:0, citySwipe:true, dirVib:false, voiceBtn:true, evLog:true, overlayAlpha:95,
   redNight:false, simpleMode:false, radarScan:true, radarFont:'12', tgSmooth:true, tgForecast:true, tgGroups:true, tgCard:true, tgGone:true, fx:true, tgRisk:true, mapType:'all', histOn:true, histKm:1500, histNear:false, histDays:7, firstAidBtn:true, weekAuto:true, walkTimes:true, voiceByType:false, routeOn:false, routeTo:0, routeKm:10, nightCompare:true, replay:true, watchVib:false, cmpBatt:true, cmpBattPct:20, driver:'off', showConfirm:true, voiceRate:1, voicePitch:1, voiceVol:100, shortPhrases:false,
   places:[], sounds:{ballistic:'siren',missile:'siren',uav:'beep',near:'siren',clear:'chime'}, vibTypes:true, batterySaver:true, batteryPct:15, shelterSince:0,
   types:{uav:true,fpv:true,missile:true,cruise:true,ballistic:true,kab:true,aircraft:true,other:true}};
@@ -167,6 +167,7 @@ if (!cfg.mapV3) { cfg.mapV3 = true; cfg.tracks = 'live'; }   // one-time: map sh
 if (!cfg.shotCiv) { cfg.shotCiv = true; cfg.shot = false; }   // one-time: screenshots are allowed for civilians
 if (!cfg.dimOff) { cfg.dimOff = true; cfg.autoDim = false; }   // one-time: the radar looked too dark at night
 if (!cfg.mapV2) { cfg.mapV2 = true; cfg.mapAll = true; }   // one-time: every target on the map
+if (!cfg.ovV3) { cfg.ovV3 = true; if (+cfg.ovRadarKm === 15) cfg.ovRadarKm = 30; }   // one-time: the old default distance
 if (!cfg.ovV2) { cfg.ovV2 = true; cfg.overlay = true; cfg.ovRadar = true; cfg.ovAsked = false; }   // one-time: floating radar on for everyone
 if (!cfg.compassSet) { cfg.compassSet = true; cfg.compass = true; }  // one-time: turn compass mode on
 if (!cfg.trackStyleSet) { cfg.trackStyleSet = true; cfg.trackStyle = 'times'; }  // one-time: routes with start/end time
@@ -314,6 +315,15 @@ const ALERTS = 'https://neptun.in.ua/api/v1/alerts';
 const AREAS = {raions:null, oblasts:null, alerts:{}, ver:''};
 Promise.all(['lib/app-raions.geojson','lib/app-oblasts.geojson'].map(u => fetch(u).then(r => r.json()).catch(() => null)))
   .then(([r,o]) => { AREAS.raions = r; AREAS.oblasts = o; AREAS.ver += 'g'; drawAlertsLayer(); });
+// opens the radar tab when the alert starts or a target comes close; a minute after both are over goes back to the tab that was open
+const AR = {alert: false, seen: new Set(), far: 0, back: null};
+function autoRadar(){ if (cfg.lat == null) return; const now = Date.now(), v = document.body.dataset.v || 'radarView', alert = !!cfg.alertOn, close = new Set(st.all.filter(t => t.d <= cfg.autoRadarKm && typeOn(t)).map(t => t.id));
+  const start = alert && !AR.alert || [...close].some(i => !AR.seen.has(i)); AR.alert = alert; AR.seen = close; if (start) AR.far = 0; if (!cfg.autoRadar) return;
+  const a = document.activeElement, busy = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox' || $('start') && getComputedStyle($('start')).display !== 'none';
+  if (start && v !== 'radarView' && !busy) { AR.back = AR.back || v; show('radarView'); return; }
+  if (alert || close.size || !st.updated || now - st.updated > 120e3) { AR.far = 0; return; }
+  AR.far = AR.far || now; if (now - AR.far < 60e3) return; const b = AR.back; AR.back = null; if (b && v === 'radarView' && !busy) show(b); }
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('nav button')) AR.back = null; }, true);   // the user has chosen the tab
 async function pollAlerts(){
   try { const a = await fetch(ALERTS, {cache:'no-store'}).then(r => r.json()); const m = {};
     (a.oblasts || []).forEach(x => m['o:' + x.key] = x.level); (a.raions || []).forEach(x => m['r:' + x.key] = x.level);
@@ -329,7 +339,7 @@ async function pollAlerts(){
         const sh = cfg.shelterSince ? `\n🛡 Можна виходити з укриття (ви там ${fmtHMS(Date.now() - cfg.shelterSince)})` : '';
         banner('✅ ВІДБІЙ ТРИВОГИ\n' + (mil() ? '' : me.raion || myName()) + sh, '#1f6b3a'); notify('Відбій тривоги', (mil() ? '' : me.raion || myName()) + sh); signal('clear');
         say(cfg.shelterSince ? 'Відбій тривоги. Можна виходити з укриття.' : 'Відбій тривоги.'); }
-      cfg.alertOn = on; save(); }
+      cfg.alertOn = on; save(); autoRadar(); }
     oblastClearCheck(); } catch(e) {}
 }
 const alertColor = lvl => lvl === 'red' ? [214,40,40] : lvl === 'yellow' ? [255,159,28] : null;
@@ -400,7 +410,7 @@ async function poll(){
     }
     st.all = list;
     st.near = list.filter(t => t.d <= cfg.radius);
-    alerts(); friendsCheck(list); placesCheck(); recordTracks(list); histRecord(list); if (typeof hearFeed === 'function') hearFeed(list); tgGoneCheck(list); tgFollowCheck(list); quickToggles();
+    alerts(); friendsCheck(list); placesCheck(); recordTracks(list); histRecord(list); if (typeof hearFeed === 'function') hearFeed(list); tgGoneCheck(list); tgFollowCheck(list); quickToggles(); autoRadar();
   } catch (e) { st.error = e.message; }
   renderAll();
 }
@@ -2759,6 +2769,7 @@ function settingsUI(){
   <div class="row"><span>… маршрут до</span><select data-k="routeTo">${cfg.places.map((p, i) => `<option value="${i}" ${+cfg.routeTo === i ? 'selected' : ''}>${esc(p.name)}</option>`).join('') || '<option>— додайте місце в «Мої місця» —</option>'}</select></div>
   ${num('routeKm','… ближче до дороги, км',2,30,1)}
   ${chk('quickSay','🗣 Кнопка «Що поруч?» на радарі' + (NATIVE ? ' і у віджеті' : ''))}
+  ${chk('autoRadar','📡 Самому відкривати вкладку «Радар» на початку тривоги або коли ціль близько (потім повертатися назад)')}${num('autoRadarKm','… якщо ціль ближче, км',3,300,1)}
   ${chk('confirmNear','⏰ «Ціль поруч» повторювати, поки не натисну «Я в безпеці»')}
   ${num('confirmSec','… повторювати кожні, сек',10,120,5)}
   <h3>📩 SOS-SMS рідним (без інтернету)</h3>
@@ -2794,9 +2805,9 @@ function settingsUI(){
   ${chk('repeatBtn','🔁 Кнопка «Повторити» останнє попередження')}
   ${sel('lang','🌐 Мова (головний екран і попередження)',{uk:'Українська',en:'English'})}
   ${NATIVE && NATIVE.overlayAllowed ? `<h3>🪟 Поверх усіх програм</h3>${chk('overlay','Панель «Найближча ціль» поверх інших програм (можна перетягнути, дотик — відкрити радар)')}
-    ${num('overlayKm','… показувати, коли ціль ближче, км',5,300,5)}${num('overlayAlpha','… прозорість панелі, %',30,100,5)}${chk('ovRadar','📡 «Ціль поруч» — прозорий радар поверх будь-яких програм, коли ціль близько')}${sel('ovMode','… коли показувати радар поверх',{near:'Ціль ближче N км (нижче)',zone:'Ціль у моїй зоні',always:'Завжди'})}${num('ovRadarKm','… якщо ціль ближче, км',3,50,1)}
+    ${num('overlayKm','… показувати, коли ціль ближче, км',5,300,5)}${num('overlayAlpha','… прозорість панелі, %',30,100,5)}${chk('ovRadar','📡 «Ціль поруч» — прозорий радар поверх будь-яких програм, коли ціль близько')}${sel('ovMode','… коли показувати радар поверх',{near:'Ціль ближче N км (нижче)',zone:'Ціль у моїй зоні',always:'Завжди'})}${num('ovRadarKm','… якщо ціль ближче, км',3,100,1)}${chk('ovAlert','🚨 Показувати радар поверх програм на початку тривоги, ховати після відбою')}
     <div class="row"><span>${NATIVE.overlayAllowed() ? '✅ Дозвіл «Поверх інших програм» є' : '⚠ Немає дозволу «Поверх інших програм»'}</span><button class="btn" id="ovTest">🧪 Перевірити</button></div>
-    <div class="note">Радар поверх працює, коли увімкнена фонова служба (вкладка «Система»). На Xiaomi/Redmi/POCO також увімкніть «Спливаючі вікна у фоні» в дозволах програми.</div>${num('ovRadarSize','… розмір радара, % ширини екрана',30,100,5)}
+    <div class="note">Радар поверх працює, коли увімкнена фонова служба (вкладка «Система»). Довгий дотик ховає його до наступної близької цілі чи тривоги. На Xiaomi/Redmi/POCO також увімкніть «Спливаючі вікна у фоні» в дозволах програми.</div>${num('ovRadarSize','… розмір радара, % ширини екрана',30,100,5)}
     ${cfg.overlay && !NATIVE.overlayAllowed() ? '<div class="row"><span style="color:#ffb347">Потрібен дозвіл «Поверх інших програм»</span><button class="btn" id="ovPerm">Дозволити</button></div>' : ''}` : ''}
   ${sel('oblastClear','🔊 Озвучувати відбій',{mine:'Лише моєї області',all:'Усіх областей',off:'Ні'})}
   ${NATIVE ? chk('callQuiet','📵 Під час дзвінка — лише вібрація, без звуку й голосу') : ''}
