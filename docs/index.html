@@ -400,7 +400,7 @@ async function poll(){
     }
     st.all = list;
     st.near = list.filter(t => t.d <= cfg.radius);
-    alerts(); friendsCheck(list); placesCheck(); recordTracks(list); histRecord(list); tgGoneCheck(list); tgFollowCheck(list); quickToggles();
+    alerts(); friendsCheck(list); placesCheck(); recordTracks(list); histRecord(list); if (typeof hearFeed === 'function') hearFeed(list); tgGoneCheck(list); tgFollowCheck(list); quickToggles();
   } catch (e) { st.error = e.message; }
   renderAll();
 }

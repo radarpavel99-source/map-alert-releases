@@ -4,7 +4,7 @@
 // The same protocol is in desktop/chat.py and Chat.kt:
 //   topic = "ma" + hex(sha256("ma-topic|" + secret))[0:40], key = sha256("ma-key|" + secret)
 //   body = base64url(iv[12] + AES-GCM(JSON padded with spaces to 256 bytes, aad = topic))
-//   JSON: i id, f sender, n sender's name, t ms, k m (text) | h (hello) | a (received, r = ids) | s (a sound sensor hears it: la lo place, q sensor), x text
+//   JSON: i id, f sender, n sender's name, t ms, k m (text) | h (hello) | a (received, r = ids) | s (a sound sensor hears it: la lo place, q sensor, h tone in Hz), x text
 const RELAY = 'https://ntfy.sh/', CH_DAYS = 7, CH_MAX = 200;
 const CH_QUICK = ['✅ У мене все добре', '🛡 Я в укритті', '🚨 Потрібна допомога', '❓ Ти як?', '📞 Подзвони'];
 let CH = {me: '', l: []}; try { const c = JSON.parse(localStorage.getItem('chats') || 'null'); if (c && Array.isArray(c.l)) CH = c; } catch(e) {}
